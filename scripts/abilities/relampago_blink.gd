@@ -44,7 +44,7 @@ func press() -> void:
 	uses_left = maxi(uses_left - 1, 0)
 	cd_left = LONG_CD if uses_left <= 0 else SHORT_CD
 	# A mira escolhe o destino: a marca mais próxima do ponto que a câmera aponta.
-	var aim := player.aim_point(94.0)
+	var aim := player.aim_point(150.0)
 	var mpos: Vector3 = k.consume_nearest_mark(aim)
 	var tx := clampf(mpos.x, -94.0, 94.0)
 	var tz := clampf(mpos.z, -94.0, 94.0)

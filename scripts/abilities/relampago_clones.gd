@@ -34,10 +34,10 @@ func press() -> void:
 		return
 	start_cooldown()
 	var pl := player.global_position
-	var aim := player.aim_point(95.0)
+	var aim := player.aim_point(150.0)
 	var flat := Vector2(aim.x - pl.x, aim.z - pl.z)
 	var dirh := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else player.forward()
-	var to := clampf(flat.length(), 9.0, 30.0)
+	var to := clampf(flat.length(), 9.0, 55.0)
 	var tx := pl.x + dirh.x * to
 	var tz := pl.z + dirh.z * to
 	var rf := Vector2(tx, tz)

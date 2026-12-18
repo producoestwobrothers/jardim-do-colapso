@@ -4,7 +4,7 @@ extends Ability
 ## o chão e partindo tudo num corredor estreito.
 
 const DUR := 0.46
-const RANGE := 27.0
+const RANGE := 55.0
 const HALF_W := 3.4
 
 var active := false
@@ -26,7 +26,7 @@ func press() -> void:
 		return
 	start_cooldown()
 	var pl := player.global_position
-	var aim := player.aim_point(95.0)
+	var aim := player.aim_point(150.0)
 	var flat := Vector2(aim.x - pl.x, aim.z - pl.z)
 	var dirh := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else player.forward()
 	var dist := clampf(flat.length(), 8.0, RANGE)

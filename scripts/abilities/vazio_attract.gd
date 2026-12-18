@@ -55,12 +55,24 @@ func press() -> void:
 		return
 	start_cooldown()
 	var start := player.staff_tip()
-	var aimp := player.aim_point(80.0)
-	var d0 := (aimp - start).normalized()
-	var cfwd := -player.cam.global_transform.basis.z
-	if d0.dot(cfwd) < 0.2:
-		d0 = cfwd
-	var dist := clampf((aimp - start).length(), 7.0, 24.0)
+	var aimp := player.aim_point(150.0)
+	var pl := player.global_position
+	var flat := Vector2(aimp.x - pl.x, aimp.z - pl.z)
+	var dirh := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else player.forward()
+	var dist := clampf(flat.length(), 7.0, 50.0)
+	var tx := pl.x + dirh.x * dist
+	var tz := pl.z + dirh.z * dist
+	var rfl := Vector2(tx, tz)
+	if rfl.length() > 96.0:
+		rfl = rfl.normalized() * 96.0
+		tx = rfl.x
+		tz = rfl.y
+		dist = Vector2(tx - pl.x, tz - pl.z).length()
+	var gy := Util.height(tx, tz)
+	var target := Vector3(tx, gy + 2.3, tz)
+	var to_target := target - start
+	var dist3 := maxf(to_target.length(), 0.1)
+	var d0 := to_target / dist3
 	var travel := 0.62
 	start += d0 * 0.6
 	var node := Node3D.new()
@@ -143,7 +155,7 @@ func press() -> void:
 	node.add_child(swirl)
 	orbs.append({
 		"node": node, "mat": mat, "rings": rings, "light": light, "trail": trail,
-		"swirl": swirl, "core": core, "vel": d0 * (dist / travel), "t": 0.0,
+		"swirl": swirl, "core": core, "vel": d0 * (maxf(dist3 - 0.6, 0.1) / travel), "t": 0.0,
 		"travel": travel, "phase": "travel",
 	})
 	sfx.play("shock", -5.0, 0.65)
@@ -151,7 +163,7 @@ func press() -> void:
 	player.add_fov_kick(8.0)
 	main.kick(0.4, 0.25)
 	main.hud.banner("ATRAÇÃO", "O vazio puxa tudo para si", Color(0.5, 0.82, 1.0))
-	print("[atracao] aim=%s dist=%.1f" % [str(aimp), dist])
+	print("[atracao] alvo=%s dist=%.1f" % [str(target), dist])
 
 
 func _update_attract(dt: float) -> void:

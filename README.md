@@ -60,6 +60,7 @@ Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de 
 
 - Segure `Shift` para decolar e subir (funciona do chão ou no ar); ao soltar, o mago **paira** na altura em que parou.
 - Segure `Ctrl` para descer; ao encostar no chão o voo termina e a movimentação normal volta.
+- Técnicas com câmera cinematográfica (Vazio, Avatar Colossal, Redemoinho Relâmpago) não derrubam quem está voando: o mago continua pairando na mesma altura durante e depois da técnica.
 - O **dash** passou para `Espaço` e o **pulo duplo** para `V`. Ataque básico, mira em 1ª pessoa e as 5 técnicas continuam funcionando voando.
 - Há um teto de altura (~85 m) para não sair do cenário.
 
@@ -92,9 +93,9 @@ Cada personagem tem 5 técnicas nas teclas `1`–`5`, com recargas próprias; as
 | Tecla | Poder | Recarga | Comportamento |
 | --- | --- | --- | --- |
 | `1` | Redemoinho Relâmpago | 15 s | Câmera cinematográfica com slowmo: 4 cortes relâmpago em sequência em volta do alvo, com afterimages, e trovão central que abre cratera de ~10 m e destrói num raio de ~11 m. |
-| `2` | Kunai da Marca | 6 s | Segure para carregar de 1 a 5 kunais (1,4 s para 5/5) e solte: saem todos num único disparo em leque até o ponto mirado (até 46 m). Cada kunai crava no chão e deixa uma marca de relâmpago permanente (até 5 cravadas ao mesmo tempo; a marca só sai quando usada pelo Teletransporte ou substituída pela mais antiga). |
+| `2` | Kunai da Marca | 6 s | Segure para carregar de 1 a 5 kunais (1,4 s para 5/5) e solte: saem todos num único disparo em leque até o ponto mirado (até 70 m). Cada kunai crava no chão e deixa uma marca de relâmpago permanente (até 5 cravadas ao mesmo tempo; a marca só sai quando usada pelo Teletransporte ou substituída pela mais antiga). |
 | `3` | Teletransporte | 1 s × 5 usos · depois 10 s | Salta instantaneamente até a marca de kunai mais próxima do ponto mirado pela mira (a marca usada é consumida), com rastro de relâmpago, afterimage e impacto em raio de 4,4 m. Tem 5 usos com recarga curta de 1 s entre eles; depois do 5º uso, uma recarga longa de 10 s restaura os 5 usos. Sem marca, avisa e não gasta uso. |
-| `4` | Lâmina Relâmpago | 4,5 s | Corte instantâneo em linha (até 27 m) na direção da mira, rasgando o chão em crateras e destruindo num corredor de 3,4 m para cada lado. |
+| `4` | Lâmina Relâmpago | 4,5 s | Corte instantâneo em linha (até 55 m) na direção da mira, rasgando o chão em crateras e destruindo num corredor de 3,4 m para cada lado. |
 | `5` | Clones Relâmpago | 8 s | Três clones espectrais atravessam o alvo em sequência, cada um com um corte em linha que rasga o chão e destrói em área. |
 
 O contador no canto superior direito mostra o percentual de destruição e as estruturas vivas (`N de 154`).

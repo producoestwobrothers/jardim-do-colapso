@@ -9,7 +9,7 @@ const CHARGE_TIME := 1.4
 const FLIGHT_MIN := 0.34
 const FLIGHT_MAX := 0.62
 const MIN_DIST := 10.0
-const MAX_DIST := 46.0
+const MAX_DIST := 70.0
 const MAX_MARKS := 5
 const FAN_STEP := 0.13
 
@@ -273,7 +273,7 @@ func _throw(n: int) -> void:
 	n = clampi(n, 1, MAX_MARKS)
 	start_cooldown()
 	var start := player.staff_tip()
-	var aimp := player.aim_point(95.0)
+	var aimp := player.aim_point(150.0)
 	var pl := player.global_position
 	var flat := Vector2(aimp.x - pl.x, aimp.z - pl.z)
 	var dirh := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else player.forward()

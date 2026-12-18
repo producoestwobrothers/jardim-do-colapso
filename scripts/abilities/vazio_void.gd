@@ -34,11 +34,11 @@ func press() -> void:
 	main.hud.set_letterbox(0.085)
 	main.hud.set_cinematic(true)
 	main.hud.banner("VAZIO", "Domínio do colapso — tudo se curva ao centro", Color(0.84, 0.8, 1.0))
-	var aim := player.aim_point(90.0)
+	var aim := player.aim_point(150.0)
 	var pf := Vector3(player.global_position.x, 0.0, player.global_position.z)
 	var to := Vector3(aim.x, 0.0, aim.z) - pf
 	var dirh := to.normalized() if to.length() > 0.5 else player.forward()
-	var dist := clampf(to.length(), 15.0, 24.0)
+	var dist := clampf(to.length(), 15.0, 55.0)
 	var cx := pf.x + dirh.x * dist
 	var cz := pf.z + dirh.z * dist
 	var rflat := Vector2(cx, cz)

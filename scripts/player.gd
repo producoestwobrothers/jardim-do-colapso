@@ -228,11 +228,13 @@ func _physics_process(delta: float) -> void:
 	var on_floor := is_on_floor()
 	if on_floor:
 		jumps_used = 0
-	# voo (V3): Shift decola/sobe, Ctrl desce, soltar paira; encostar no chao pousa
+	# voo (V3): Shift decola/sobe, Ctrl desce, soltar paira; encostar no chao pousa.
+	# Com controles travados (skill com camera cinematografica), quem ja estava
+	# voando continua pairando na mesma altura e volta a voar quando liberar.
 	var can_fly: bool = not locked and captured and not main.demo_mode
 	var fly_up: bool = can_fly and Input.is_action_pressed("fly_up") and dash_t <= 0.0
 	var fly_down: bool = can_fly and Input.is_action_pressed("fly_down")
-	if not can_fly:
+	if not can_fly and not locked:
 		flying = false
 	elif fly_up:
 		if not flying:
@@ -241,7 +243,7 @@ func _physics_process(delta: float) -> void:
 				main.sfx.play("dash", -10.0, randf_range(1.22, 1.38))
 			if main.fx != null:
 				main.fx.burst(global_position + Vector3(0, 0.25, 0), Color(0.72, 0.66, 1.0), 10, 3.2, 0.2, 0.4, 0.3)
-	if flying and on_floor and not fly_up:
+	if flying and on_floor and not fly_up and not locked:
 		flying = false
 	if not locked and captured and not flying and Input.is_action_just_pressed("jump"):
 		if on_floor or jumps_used < 2:
