@@ -51,8 +51,12 @@ try {
         Write-Output "[publicar] tag $tag criada em $($head.Substring(0, 7))"
     }
 
-    & gh release view $tag *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $null = & gh release view $tag 2>$null
+    $releaseExists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $oldEap
+    if ($releaseExists) {
         throw "Release $tag ja existe no GitHub. Nao reutilize versao/tag; gere a proxima versao."
     }
 
@@ -106,16 +110,25 @@ try {
     [IO.File]::WriteAllText($notesFile, $body, $utf8)
 
     $title = if ($Canal -eq 'oficial') { "$tag - Oficial" } else { "$tag - Teste" }
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     if ($Canal -eq 'oficial') {
         $out = & gh release create $tag $zip --title $title --notes-file $notesFile --latest 2>&1
     } else {
         $out = & gh release create $tag $zip --title $title --notes-file $notesFile --prerelease --latest=false 2>&1
     }
     $rc = $LASTEXITCODE
+    $ErrorActionPreference = $oldEap
     $out | ForEach-Object { Write-Output "[publicar] $_" }
     if ($rc -ne 0) { throw "gh release create falhou (exit=$rc)." }
 
-    $rel = (& gh release view $tag --json url,isPrerelease,assets | ConvertFrom-Json)
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $relJson = & gh release view $tag --json url,isPrerelease,assets 2>$null
+    $relRc = $LASTEXITCODE
+    $ErrorActionPreference = $oldEap
+    if ($relRc -ne 0 -or -not $relJson) { throw "Nao foi possivel confirmar o release $tag no GitHub." }
+    $rel = ($relJson | ConvertFrom-Json)
     $link = if ($Canal -eq 'oficial') { "https://github.com/$repo/releases/latest" } else { [string]$rel.url }
     Write-Output "[publicar] release=$($rel.url) prerelease=$($rel.isPrerelease) assets=$($rel.assets.Count)"
     Write-Output "[publicar] link ${Canal}: $link"
