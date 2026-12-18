@@ -109,6 +109,15 @@ func charge_ratio() -> float:
 	return 0.0
 
 
+func charge_text() -> String:
+	return "%d%%" % int(round(charge_ratio() * 100.0))
+
+
+## Texto curto no canto do slot (ex.: usos restantes). Vazio = nada.
+func status_text() -> String:
+	return ""
+
+
 func debug_state() -> Dictionary:
 	return {"active": is_busy(), "t": 0.0}
 

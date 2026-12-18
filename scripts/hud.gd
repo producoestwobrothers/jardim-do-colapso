@@ -421,11 +421,11 @@ func _process(delta: float) -> void:
 			var cd_label: Label = s.cd
 			var active_charge := cs == int(s.idx)
 			if active_charge:
-				cd_label.text = "%d%%" % int(round(powers.charging_ratio() * 100.0))
+				cd_label.text = powers.charging_text()
 			elif cooling:
 				cd_label.text = "%.1fs" % cd_left
 			else:
-				cd_label.text = ""
+				cd_label.text = powers.status_text_of(id)
 			if cooling != bool(s.cooling):
 				s.cooling = cooling
 				var sb: StyleBoxFlat = s.sb
