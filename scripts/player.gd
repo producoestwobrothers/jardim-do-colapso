@@ -12,6 +12,8 @@ const DASH_SPEED := 27.0
 const DASH_TIME := 0.18
 const DASH_CD := 0.75
 const BASE_FOV := 74.0
+const AIM_FOV_ZOOM := 7.0
+const CAM_DIST := 5.4
 const SENS := 0.0021
 const ORB_BASE := Color(0.45, 0.85, 1.0)
 const ORB_CHARGE := Color(0.95, 0.42, 1.0)
@@ -19,6 +21,7 @@ const ORB_CHARGE := Color(0.95, 0.42, 1.0)
 var main: Node3D
 var yaw := 0.0
 var pitch := -0.16
+var palette: Dictionary = {}
 
 var model: Node3D
 var pivot: Node3D
@@ -44,6 +47,9 @@ var staff_raise := 0.0
 var _target_staff_raise := 0.0
 var walk_phase := 0.0
 var _bob := 0.0
+var aiming := false
+var aim_blend := 0.0
+var _capture_ignore := false
 
 # câmera cinematográfica
 var cinematic_active := false
@@ -75,6 +81,7 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.95, 0)
 	add_child(cs)
+	palette = Characters.get_character("vazio").palette
 	_build_model()
 	pivot = Node3D.new()
 	pivot.name = "CamPivot"
@@ -82,7 +89,7 @@ func _ready() -> void:
 	add_child(pivot)
 	arm = SpringArm3D.new()
 	arm.name = "BracoCamera"
-	arm.spring_length = 5.4
+	arm.spring_length = CAM_DIST
 	arm.margin = 0.25
 	arm.collision_mask = 1
 	var sph := SphereShape3D.new()
@@ -105,68 +112,38 @@ func _ready() -> void:
 
 
 func _build_model() -> void:
-	model = Node3D.new()
+	if model != null:
+		model.queue_free()
+	var parts := MageModel.build(palette, 1.0)
+	model = parts.root
 	model.name = "Modelo"
 	add_child(model)
-	var robe := Util.make_mat(Color(0.17, 0.13, 0.36), 0.8)
-	var robe_dark := Util.make_mat(Color(0.1, 0.08, 0.22), 0.85)
-	var robe_accent := Util.make_mat(Color(0.3, 0.12, 0.52), 0.8, 0.0, Color(0.35, 0.15, 0.6), 0.25)
-	var trim := Util.make_emissive(Color(0.6, 0.42, 1.0), 2.2)
-	var skin := Util.make_mat(Color(0.93, 0.74, 0.6), 0.7)
-	var dark := Util.make_mat(Color(0.05, 0.045, 0.09), 0.85)
-	var gold := Util.make_mat(Color(0.96, 0.78, 0.32), 0.35, 0.6, Color(0.9, 0.65, 0.2), 0.4)
-	var wood := Util.make_mat(Color(0.24, 0.15, 0.1), 0.8)
-	# manto
-	Util.mi(model, Util.cyl(0.27, 0.62, 1.25, 14), robe, Vector3(0, 0.68, 0))
-	Util.mi(model, Util.torus(0.56, 0.68, 20, 6), trim, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1, 0.55, 1))
-	# torso e ombros
-	Util.mi(model, Util.cyl(0.3, 0.28, 0.52, 12), robe, Vector3(0, 1.42, 0))
-	Util.mi(model, Util.sphere(0.35, 14, 8), robe_dark, Vector3(0, 1.62, 0), Vector3.ZERO, Vector3(1.18, 0.62, 0.86))
-	Util.mi(model, Util.torus(0.27, 0.32, 18, 6), gold, Vector3(0, 1.27, 0), Vector3.ZERO, Vector3(1, 0.55, 0.82))
-	Util.mi(model, Util.torus(0.2, 0.3, 16, 6), robe_accent, Vector3(0, 1.72, 0), Vector3.ZERO, Vector3(1, 0.6, 0.9))
-	for sx: float in [-1.0, 1.0]:
-		Util.mi(model, Util.sphere(0.17, 10, 6), robe_dark, Vector3(sx * 0.36, 1.64, 0), Vector3.ZERO, Vector3(1.15, 0.8, 1.0))
-	# cabeça encapuzada
-	Util.mi(model, Util.sphere(0.24, 16, 10), skin, Vector3(0, 1.88, -0.05))
-	Util.mi(model, Util.sphere(0.31, 16, 10), robe_dark, Vector3(0, 1.95, 0.1), Vector3.ZERO, Vector3(1.08, 1.08, 1.02))
-	Util.mi(model, Util.cone(0.14, 0.42, 8), robe_accent, Vector3(0, 2.25, 0.2), Vector3(0.45, 0, 0))
-	var eye_mat := Util.make_emissive(Color(0.55, 0.92, 1.0), 4.0)
-	Util.mi(model, Util.sphere(0.036, 8, 4), eye_mat, Vector3(0.085, 1.89, -0.275))
-	Util.mi(model, Util.sphere(0.036, 8, 4), eye_mat, Vector3(-0.085, 1.89, -0.275))
-	# pés
-	Util.mi(model, Util.box(Vector3(0.19, 0.17, 0.32)), dark, Vector3(0.17, 0.085, -0.04))
-	Util.mi(model, Util.box(Vector3(0.19, 0.17, 0.32)), dark, Vector3(-0.17, 0.085, -0.04))
-	# braço direito (segura o cajado)
-	Util.mi(model, Util.cyl(0.08, 0.1, 0.6, 8), robe, Vector3(0.44, 1.34, -0.05), Vector3(0.35, 0, 0.28))
-	Util.mi(model, Util.sphere(0.085, 8, 5), skin, Vector3(0.52, 1.08, -0.14))
-	# braço esquerdo articulado
-	left_arm = Node3D.new()
-	left_arm.position = Vector3(-0.38, 1.62, 0.0)
-	left_arm.rotation = Vector3(0.15, 0, -0.2)
-	model.add_child(left_arm)
-	Util.mi(left_arm, Util.cyl(0.08, 0.1, 0.6, 8), robe, Vector3(0, -0.3, 0))
-	Util.mi(left_arm, Util.sphere(0.09, 8, 5), skin, Vector3(0, -0.64, 0))
-	# capa
-	cape = Node3D.new()
-	cape.position = Vector3(0, 1.66, 0.2)
-	model.add_child(cape)
-	Util.mi(cape, Util.prism(Vector3(0.98, 1.4, 0.08)), robe_accent, Vector3(0, -0.7, 0.03))
-	Util.mi(cape, Util.box(Vector3(0.9, 0.06, 0.1)), trim, Vector3(0, -1.37, 0.03))
-	# cajado
-	staff_pivot = Node3D.new()
-	staff_pivot.position = Vector3(0.52, 1.5, -0.08)
-	staff_pivot.rotation = Vector3(0.15, 0, -0.1)
-	model.add_child(staff_pivot)
-	Util.mi(staff_pivot, Util.cyl(0.032, 0.045, 2.15, 8), wood, Vector3(0, 0.25, 0))
-	Util.mi(staff_pivot, Util.torus(0.13, 0.19, 16, 6), gold, Vector3(0, 1.32, 0))
-	staff_orb_mat = Util.make_emissive(ORB_BASE, 3.0)
-	staff_orb = Util.mi(staff_pivot, Util.sphere(0.13, 14, 8), staff_orb_mat, Vector3(0, 1.4, 0))
-	staff_light = OmniLight3D.new()
-	staff_light.light_color = ORB_BASE
-	staff_light.light_energy = 1.1
-	staff_light.omni_range = 6.0
-	staff_light.position = Vector3(0, 1.4, 0)
-	staff_pivot.add_child(staff_light)
+	left_arm = parts.left_arm
+	cape = parts.cape
+	staff_pivot = parts.staff_pivot
+	staff_orb = parts.staff_orb
+	staff_orb_mat = parts.staff_orb_mat
+	staff_light = parts.staff_light
+
+
+func apply_palette(pal: Dictionary) -> void:
+	palette = pal
+	charge_fx = 0.0
+	_build_model()
+	if staff_orb_mat != null:
+		var c: Color = palette.get("orb_base", ORB_BASE)
+		staff_orb_mat.emission = c
+		staff_orb_mat.albedo_color = c
+		staff_orb_mat.emission_energy_multiplier = 3.0
+		staff_light.light_color = c
+		staff_light.light_energy = 1.1
+		staff_light.omni_range = 6.0
+
+
+func blink_to(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	jumps_used = 0
 
 
 func _input_locked() -> bool:
@@ -178,10 +155,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _input_locked():
 		var mm := event as InputEventMouseMotion
-		yaw -= mm.relative.x * SENS
-		pitch = clampf(pitch - mm.relative.y * SENS, -1.1, 0.55)
+		var sens := SENS * lerpf(1.0, 0.82, aim_blend)
+		yaw -= mm.relative.x * sens
+		pitch = clampf(pitch - mm.relative.y * sens, lerpf(-1.1, -1.25, aim_blend), lerpf(0.55, 1.18, aim_blend))
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _input_locked():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_capture_ignore = true
 
 
 func _physics_process(delta: float) -> void:
@@ -198,19 +177,32 @@ func _physics_process(delta: float) -> void:
 		dir = dir.normalized()
 
 	var pw = main.powers
-	if not locked and captured and pw != null:
-		if Input.is_action_just_pressed("power_void"):
-			pw.try_void()
-		if Input.is_action_just_pressed("power_purple"):
-			pw.start_charge()
-		if Input.is_action_just_released("power_purple"):
-			pw.end_charge()
-		if Input.is_action_just_pressed("power_attract"):
-			pw.try_attract()
-		if Input.is_action_just_pressed("power_repel"):
-			pw.try_repel()
-		if Input.is_action_just_pressed("power_meteor"):
-			pw.try_meteor()
+	var interactive: bool = not locked and captured and not main.demo_mode
+	if not interactive:
+		aiming = false
+		_capture_ignore = false
+		if pw != null:
+			pw.attack_release()
+	elif _capture_ignore:
+		aiming = false
+		if pw != null:
+			pw.attack_release()
+		if not Input.is_action_pressed("basic_attack") and not Input.is_action_pressed("aim"):
+			_capture_ignore = false
+	else:
+		aiming = Input.is_action_pressed("aim")
+		if pw != null:
+			if Input.is_action_just_pressed("basic_attack"):
+				pw.attack_press()
+			if Input.is_action_just_released("basic_attack"):
+				pw.attack_release()
+	if interactive and pw != null:
+		for i in 5:
+			var act := "power_%d" % (i + 1)
+			if Input.is_action_just_pressed(act):
+				pw.press_slot(i)
+			if Input.is_action_just_released(act):
+				pw.release_slot(i)
 
 	if dash_cd > 0.0:
 		dash_cd = maxf(dash_cd - delta, 0.0)
@@ -297,7 +289,9 @@ func recoil(v: float) -> void:
 func set_charge_fx(v: float) -> void:
 	charge_fx = clampf(v, 0.0, 1.0)
 	_target_staff_raise = 1.0 if charge_fx > 0.01 else 0.0
-	var c := ORB_BASE.lerp(ORB_CHARGE, charge_fx)
+	var orb_base: Color = palette.get("orb_base", ORB_BASE)
+	var orb_charge: Color = palette.get("orb_charge", ORB_CHARGE)
+	var c := orb_base.lerp(orb_charge, charge_fx)
 	staff_orb_mat.emission = c
 	staff_orb_mat.albedo_color = c
 	staff_orb_mat.emission_energy_multiplier = 2.8 + charge_fx * 7.0
@@ -313,6 +307,16 @@ func staff_flash() -> void:
 
 func staff_tip() -> Vector3:
 	return staff_orb.global_position
+
+
+## Ponto de saída do ataque básico: cajado em 3ª pessoa, canto da câmera em 1ª.
+func muzzle_pos(dir: Vector3) -> Vector3:
+	if aim_blend > 0.5:
+		var b := cam.global_transform.basis
+		var p := cam.global_position + dir * 0.6 + b.x * 0.16 - b.y * 0.13
+		p.y = maxf(p.y, Util.height(p.x, p.z) + 0.18)
+		return p
+	return staff_tip() + dir * 0.55
 
 
 func forward() -> Vector3:
@@ -413,6 +417,13 @@ func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.05)
 	rotation.y = yaw
 
+	# mira em 1ª pessoa enquanto o botão direito fica segurado
+	var aim_target := 1.0 if aiming and not cinematic_active and not _input_locked() else 0.0
+	aim_blend = lerpf(aim_blend, aim_target, 1.0 - exp(-real * 13.0))
+	if absf(aim_blend - aim_target) < 0.004:
+		aim_blend = aim_target
+	pitch = clampf(pitch, lerpf(-1.1, -1.25, aim_blend), lerpf(0.55, 1.18, aim_blend))
+
 	# decaimentos
 	fov_kick = lerpf(fov_kick, 0.0, 1.0 - exp(-delta * 5.5))
 	recoil_amt = lerpf(recoil_amt, 0.0, 1.0 - exp(-delta * 7.0))
@@ -435,10 +446,18 @@ func _process(delta: float) -> void:
 	var cape_target := 0.14 + clampf(speed2d / 12.0, 0.0, 1.0) * 0.8 + sin(Time.get_ticks_msec() * 0.004) * 0.04 + (0.25 if dash_t > 0.0 else 0.0)
 	cape.rotation.x = lerpf(cape.rotation.x, cape_target, 1.0 - exp(-delta * 9.0))
 
-	# câmera
-	pivot.position = Vector3(0.42, 1.72 + _bob * 0.6, 0.0)
-	pivot.rotation.x = pitch + recoil_amt
-	var target_fov := BASE_FOV - charge_fx * 11.0 + fov_kick + clampf(speed2d - 7.0, 0.0, 9.0) * 0.55
+	# câmera (3ª pessoa ↔ 1ª pessoa na mira)
+	var k := aim_blend
+	pivot.position = Vector3(lerpf(0.42, 0.0, k), lerpf(1.72, 1.64, k) + _bob * 0.6, 0.0)
+	pivot.rotation.x = pitch + recoil_amt * (1.0 - 0.4 * k)
+	var cam_len := lerpf(CAM_DIST, 0.0, k)
+	if absf(arm.spring_length - cam_len) > 0.002:
+		arm.spring_length = cam_len
+	if model != null:
+		var show_model := k <= 0.7
+		if model.visible != show_model:
+			model.visible = show_model
+	var target_fov := BASE_FOV - charge_fx * 11.0 + fov_kick + clampf(speed2d - 7.0, 0.0, 9.0) * 0.55 - AIM_FOV_ZOOM * k
 	cam.fov = lerpf(cam.fov, target_fov, 1.0 - exp(-delta * 9.0))
 
 	if cinematic_active:

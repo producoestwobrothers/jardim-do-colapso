@@ -60,10 +60,18 @@ try {
         throw "Release $tag ja existe no GitHub. Nao reutilize versao/tag; gere a proxima versao."
     }
 
-    & git -C $Root push -u origin $branch
-    if ($LASTEXITCODE -ne 0) { throw "git push do branch $branch falhou." }
-    & git -C $Root push origin $tag
-    if ($LASTEXITCODE -ne 0) { throw "git push da tag $tag falhou." }
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    & git -C $Root push -u origin $branch 2>&1 | ForEach-Object { Write-Output "[publicar] git: $_" }
+    $pushBranchRc = $LASTEXITCODE
+    $pushTagRc = -1
+    if ($pushBranchRc -eq 0) {
+        & git -C $Root push origin $tag 2>&1 | ForEach-Object { Write-Output "[publicar] git: $_" }
+        $pushTagRc = $LASTEXITCODE
+    }
+    $ErrorActionPreference = $oldEap
+    if ($pushBranchRc -ne 0) { throw "git push do branch $branch falhou (exit=$pushBranchRc)." }
+    if ($pushTagRc -ne 0) { throw "git push da tag $tag falhou (exit=$pushTagRc)." }
 
     $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
     $zipMB = [math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 1)
@@ -89,11 +97,10 @@ try {
     $lines += '| --- | --- |'
     $lines += '| WASD / Mouse | Mover / camera |'
     $lines += '| Espaco / Shift | Pulo duplo / dash |'
-    $lines += '| 1 | Vazio (ultimate com camera cinematografica) |'
-    $lines += '| 2 ou botao esquerdo | Colapso Purpura (segure para carregar, solte para lancar) |'
-    $lines += '| 3 ou botao direito | Atracao |'
-    $lines += '| 4 | Repulsao |'
-    $lines += '| 5 | Meteoro |'
+    $lines += '| 1 a 5 | Tecnicas do personagem atual |'
+    $lines += '| Botao esquerdo | Ataque basico do personagem (segure para repetir) |'
+    $lines += '| Botao direito (segurar) | Mirar em 1a pessoa; solte para voltar a 3a pessoa |'
+    $lines += '| Tab | Troca de personagem |'
     $lines += '| R | Restaurar o mundo (154 estruturas) |'
     $lines += ''
     $lines += '### Verificacao deste build'

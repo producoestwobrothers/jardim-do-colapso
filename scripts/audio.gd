@@ -81,6 +81,12 @@ func _build_all() -> void:
 	streams["shatter"] = _gen_shatter()
 	streams["meteor_fall"] = _gen_meteor_fall()
 	streams["pad"] = _gen_pad()
+	streams["fireball"] = _gen_fireball()
+	streams["crow"] = _gen_crow()
+	streams["blackflame"] = _gen_blackflame()
+	streams["avatar"] = _gen_avatar()
+	streams["zap"] = _gen_zap()
+	streams["thunder"] = _gen_thunder()
 
 
 func _gen_dash() -> AudioStreamWAV:
@@ -291,3 +297,131 @@ func _gen_pad() -> AudioStreamWAV:
 			s += sin(TAU * freqs[j] * t + float(j)) * amps[j] * lfo
 		buf[i] = s * 0.3
 	return _to_wav(buf, true)
+
+
+func _gen_fireball() -> AudioStreamWAV:
+	var dur := 0.85
+	var n := _mk(dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var k := t / dur
+		var w := _rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * (0.12 + 0.25 * k)
+		lp2 += (lp - lp2) * 0.3
+		phase += TAU * (70.0 + 150.0 * exp(-t * 4.0)) / RATE
+		var env := smoothstep(0.0, 0.06, k) * exp(-t * 2.6)
+		buf[i] = (lp2 * 1.5 + lp * 0.7 + sin(phase) * 0.55 + w * 0.25 * exp(-t * 22.0)) * env
+	return _finish(buf, 0.88)
+
+
+func _gen_crow() -> AudioStreamWAV:
+	var dur := 0.62
+	var n := _mk(dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := _rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * 0.45
+		var caw := 0.0
+		if (t > 0.02 and t < 0.2) or (t > 0.28 and t < 0.5):
+			var local := fmod(t, 0.26)
+			var f := 820.0 - 260.0 * local + 35.0 * sin(TAU * 42.0 * t)
+			phase += TAU * f / RATE
+			var saw := fmod(phase / TAU, 1.0) * 2.0 - 1.0
+			var env := sin(PI * clampf(local / 0.19, 0.0, 1.0))
+			caw = (saw * 0.45 + (w - lp) * 0.55) * env * (0.75 + 0.25 * sin(TAU * 55.0 * t))
+		var flap := w * 0.35 * exp(-t * 9.0)
+		buf[i] = caw * 0.9 + flap
+	return _finish(buf, 0.82)
+
+
+func _gen_blackflame() -> AudioStreamWAV:
+	var dur := 1.35
+	var n := _mk(dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp := 0.0
+	var phase := 0.0
+	var pop := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var k := t / dur
+		var w := _rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * 0.05
+		if _rng.randf() < 0.004:
+			pop = _rng.randf_range(0.5, 1.0)
+		pop *= 0.985
+		phase += TAU * (46.0 + 18.0 * sin(TAU * 1.5 * t)) / RATE
+		var env := smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.78, k)
+		buf[i] = (lp * 2.2 + sin(phase) * 0.5 + w * pop * 0.6) * env
+	return _finish(buf, 0.86)
+
+
+func _gen_avatar() -> AudioStreamWAV:
+	var dur := 1.7
+	var n := _mk(dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var k := t / dur
+		var w := _rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * (0.06 + 0.2 * k)
+		lp2 += (lp - lp2) * 0.25
+		phase += TAU * (34.0 + 70.0 * pow(k, 1.6)) / RATE
+		var env := smoothstep(0.0, 0.3, k) * (1.0 - smoothstep(0.82, 1.0, k))
+		buf[i] = (sin(phase) * 0.75 + sin(phase * 0.5) * 0.4 + lp2 * 1.6 * k + lp * 0.5) * env
+	return _finish(buf, 0.94)
+
+
+func _gen_zap() -> AudioStreamWAV:
+	var dur := 0.24
+	var n := _mk(dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase := 0.0
+	var gate := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := _rng.randf_range(-1.0, 1.0)
+		if _rng.randf() < 0.05:
+			gate = _rng.randf_range(0.2, 1.0)
+		gate *= 0.9
+		phase += TAU * (1800.0 + 2600.0 * exp(-t * 26.0) + 400.0 * sin(TAU * 70.0 * t)) / RATE
+		var env := exp(-t * 16.0) * (1.0 - exp(-t * 900.0))
+		buf[i] = ((w - (gate * 0.5)) * 0.85 * (0.35 + gate) + sin(phase) * 0.5) * env
+	return _finish(buf, 0.9)
+
+
+func _gen_thunder() -> AudioStreamWAV:
+	var dur := 1.9
+	var n := _mk(dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	var crack := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := _rng.randf_range(-1.0, 1.0)
+		lp1 += (w - lp1) * 0.035
+		lp2 += (w - lp2) * 0.2
+		if _rng.randf() < 0.02:
+			crack = _rng.randf_range(0.4, 1.0)
+		crack *= 0.985
+		phase += TAU * (28.0 + 46.0 * exp(-t * 2.2)) / RATE
+		var env := exp(-t * 1.5) * (1.0 - exp(-t * 180.0))
+		buf[i] = (sin(phase) * 0.85 + lp1 * 2.4 + lp2 * 0.5 * exp(-t * 3.0) + w * crack * 0.55 * exp(-t * 5.0) + w * 0.6 * exp(-t * 30.0)) * env
+	return _finish(buf, 0.97)

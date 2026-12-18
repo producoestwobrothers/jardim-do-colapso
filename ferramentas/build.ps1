@@ -70,38 +70,50 @@ $parseBad = Select-String -LiteralPath $parseLog -Pattern 'SCRIPT ERROR|Parse Er
 if ($parseBad) { throw "Checagem headless encontrou erros. Veja $parseLog" }
 Write-Output "[build] checagem headless OK (exit=$parseExit)"
 
-# 2) Demo automatica (32 capturas + estado final)
+# 2) Demos automaticas por kit (processos separados; estado final limpo)
+$demoCases = @(
+    @{ Kit = 'vazio'; Arg = '--demo'; Esperado = 32 },
+    @{ Kit = 'corvo'; Arg = '--demo=corvo'; Esperado = 20 },
+    @{ Kit = 'relampago'; Arg = '--demo=relampago'; Esperado = 18 }
+)
 $demoInfo = 'pulada (-PularDemo)'
 if (-not $PularDemo) {
-    $demoDir = Join-Path $logDir "demo-$Canal-$tag"
-    if (Test-Path -LiteralPath $demoDir) { Remove-Item -LiteralPath $demoDir -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path $demoDir | Out-Null
-    $demoLog = Join-Path $logDir "$Canal-$tag-demo.log"
-    $oldShots = $env:JARDIM_SHOTS
-    $env:JARDIM_SHOTS = $demoDir
-    $demoExit = -1
-    try {
-        $demoExit = Invoke-GodotLogged -Exe $GodotConsole -Arguments @('--path', $Root, '--resolution', '1600x900', '--audio-driver', 'Dummy', '--', '--demo') -LogPath $demoLog
-    } finally {
-        if ([string]::IsNullOrEmpty($oldShots)) {
-            Remove-Item Env:JARDIM_SHOTS -ErrorAction SilentlyContinue
-        } else {
-            $env:JARDIM_SHOTS = $oldShots
+    $demoResumos = @()
+    foreach ($case in $demoCases) {
+        $kit = $case.Kit
+        $demoDir = Join-Path $logDir "demo-$Canal-$tag-$kit"
+        if (Test-Path -LiteralPath $demoDir) { Remove-Item -LiteralPath $demoDir -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $demoDir | Out-Null
+        $demoLog = Join-Path $logDir "$Canal-$tag-demo-$kit.log"
+        $oldShots = $env:JARDIM_SHOTS
+        $env:JARDIM_SHOTS = $demoDir
+        $demoExit = -1
+        try {
+            $demoExit = Invoke-GodotLogged -Exe $GodotConsole -Arguments @('--path', $Root, '--resolution', '1600x900', '--audio-driver', 'Dummy', '--', $case.Arg) -LogPath $demoLog
+        } finally {
+            if ([string]::IsNullOrEmpty($oldShots)) {
+                Remove-Item Env:JARDIM_SHOTS -ErrorAction SilentlyContinue
+            } else {
+                $env:JARDIM_SHOTS = $oldShots
+            }
         }
+        $demoBad = Select-String -LiteralPath $demoLog -Pattern 'SCRIPT ERROR|Parse Error|Compile Error|ERROR:|Failed to load' -Quiet -ErrorAction SilentlyContinue
+        if ($demoExit -ne 0 -or $demoBad) { throw "Demo $kit falhou (exit=$demoExit). Veja $demoLog" }
+        $shots = @(Get-ChildItem -LiteralPath $demoDir -Filter '*.png' -ErrorAction SilentlyContinue)
+        if ($shots.Count -ne [int]$case.Esperado) { throw "Demo $kit gerou $($shots.Count) capturas (esperado $($case.Esperado)). Veja $demoLog" }
+        $fim = @(Select-String -LiteralPath $demoLog -Pattern '\[demo\] fim:' -ErrorAction SilentlyContinue) | Select-Object -Last 1
+        $heroiOk = ($kit -eq 'vazio') -or ($fim -and $fim.Line -match "heroi=$kit")
+        if (-not $fim -or $fim.Line -notmatch 'timescale=1\.00' -or $fim.Line -notmatch 'cinematic=false' -or $fim.Line -notmatch 'locked=false' -or -not $heroiOk) {
+            throw "Estado final da demo $kit invalido (esperado timescale=1.00, cinematic=false, locked=false$(if ($kit -ne 'vazio') { ", heroi=$kit" })). Veja $demoLog"
+        }
+        $resumo = $fim.Line -replace '^\[demo\] fim:\s*', ''
+        $demoResumos += "$kit=$($shots.Count) ($resumo)"
+        Write-Output "[build] demo $kit OK: $($fim.Line.Trim())"
+        Remove-Item -LiteralPath $demoDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-    $demoBad = Select-String -LiteralPath $demoLog -Pattern 'SCRIPT ERROR|Parse Error|Compile Error|ERROR:|Failed to load' -Quiet -ErrorAction SilentlyContinue
-    if ($demoExit -ne 0 -or $demoBad) { throw "Demo falhou (exit=$demoExit). Veja $demoLog" }
-    $shots = @(Get-ChildItem -LiteralPath $demoDir -Filter '*.png' -ErrorAction SilentlyContinue)
-    if ($shots.Count -ne 32) { throw "Demo gerou $($shots.Count) capturas (esperado 32). Veja $demoLog" }
-    $fim = @(Select-String -LiteralPath $demoLog -Pattern '\[demo\] fim:' -ErrorAction SilentlyContinue) | Select-Object -Last 1
-    if (-not $fim -or $fim.Line -notmatch 'timescale=1\.00' -or $fim.Line -notmatch 'cinematic=false' -or $fim.Line -notmatch 'locked=false') {
-        throw "Estado final da demo invalido (esperado timescale=1.00, cinematic=false, locked=false). Veja $demoLog"
-    }
-    $demoInfo = 'ok (32 capturas; ' + ($fim.Line -replace '^\[demo\] fim:\s*', '') + ')'
-    Write-Output "[build] demo OK: $($fim.Line.Trim())"
-    Remove-Item -LiteralPath $demoDir -Recurse -Force -ErrorAction SilentlyContinue
+    $demoInfo = 'ok (' + ($demoResumos -join ' | ') + ')'
 } else {
-    Write-Output "[build] AVISO: demo pulada (-PularDemo)"
+    Write-Output "[build] AVISO: demos puladas (-PularDemo)"
 }
 
 # 3) Export Windows x64 (PCK embutido)
