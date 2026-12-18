@@ -7,6 +7,19 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Invoke-GodotLogged {
+    param([string]$Exe, [string[]]$Arguments, [string]$LogPath)
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Exe @Arguments *> $LogPath
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $oldEap
+    }
+}
+
 $Root = Split-Path -Parent $PSScriptRoot
 $GodotConsole = Join-Path $Root 'tools\Godot_v4.8-stable_win64_console.exe'
 if (-not (Test-Path -LiteralPath $GodotConsole)) { throw "Godot console nao encontrado: $GodotConsole" }
@@ -52,8 +65,7 @@ Write-Output "[build] $Canal $tag | branch=$branch commit=$commit"
 
 # 1) Checagem headless (parse/compilacao de scripts e shaders)
 $parseLog = Join-Path $logDir "$Canal-$tag-parse.log"
-& $GodotConsole --headless --path $Root --quit-after 2 *> $parseLog
-$parseExit = $LASTEXITCODE
+$parseExit = Invoke-GodotLogged -Exe $GodotConsole -Arguments @('--headless', '--path', $Root, '--quit-after', '2') -LogPath $parseLog
 $parseBad = Select-String -LiteralPath $parseLog -Pattern 'SCRIPT ERROR|Parse Error|Compile Error|ERROR:|Failed to load' -Quiet -ErrorAction SilentlyContinue
 if ($parseBad) { throw "Checagem headless encontrou erros. Veja $parseLog" }
 Write-Output "[build] checagem headless OK (exit=$parseExit)"
@@ -69,8 +81,7 @@ if (-not $PularDemo) {
     $env:JARDIM_SHOTS = $demoDir
     $demoExit = -1
     try {
-        & $GodotConsole --path $Root --resolution 1600x900 --audio-driver Dummy -- --demo *> $demoLog
-        $demoExit = $LASTEXITCODE
+        $demoExit = Invoke-GodotLogged -Exe $GodotConsole -Arguments @('--path', $Root, '--resolution', '1600x900', '--audio-driver', 'Dummy', '--', '--demo') -LogPath $demoLog
     } finally {
         if ([string]::IsNullOrEmpty($oldShots)) {
             Remove-Item Env:JARDIM_SHOTS -ErrorAction SilentlyContinue
@@ -96,8 +107,7 @@ if (-not $PularDemo) {
 # 3) Export Windows x64 (PCK embutido)
 $exeOut = Join-Path $buildDir 'JardimDoColapso.exe'
 $exportLog = Join-Path $logDir "$Canal-$tag-export.log"
-& $GodotConsole --headless --path $Root --export-release 'Windows Desktop' $exeOut *> $exportLog
-$exportExit = $LASTEXITCODE
+$exportExit = Invoke-GodotLogged -Exe $GodotConsole -Arguments @('--headless', '--path', $Root, '--export-release', 'Windows Desktop', $exeOut) -LogPath $exportLog
 $exportBad = Select-String -LiteralPath $exportLog -Pattern 'SCRIPT ERROR|Parse Error|Compile Error|ERROR:|Failed to load' -Quiet -ErrorAction SilentlyContinue
 if ($exportExit -ne 0 -or -not (Test-Path -LiteralPath $exeOut) -or $exportBad) {
     throw "Export falhou (exit=$exportExit). Veja $exportLog"
