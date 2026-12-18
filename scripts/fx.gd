@@ -6,9 +6,14 @@ var _spark_mesh: SphereMesh
 var _ball_mesh: SphereMesh
 var _trail_mesh: SphereMesh
 var _soft_mat: StandardMaterial3D
+var _feather_mesh: ArrayMesh
+var _crow_mesh: ArrayMesh
+var _feather_mat: StandardMaterial3D
+var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	rng.seed = 4242
 	var spark_mat := Util.make_billboard(Color(1, 1, 1), 0.0)
 	spark_mat.albedo_color = Color(1, 1, 1, 1)
 	_spark_mesh = Util.sphere(0.5, 6, 3)
@@ -24,6 +29,13 @@ func _ready() -> void:
 	_soft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_soft_mat.albedo_color = Color(1, 1, 1, 1)
 	_soft_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_feather_mesh = _build_feather_mesh()
+	_crow_mesh = _build_crow_mesh()
+	_feather_mat = StandardMaterial3D.new()
+	_feather_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_feather_mat.vertex_color_use_as_albedo = true
+	_feather_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_feather_mat.roughness = 0.9
 
 
 func _free_later(node: Node, t: float) -> void:
@@ -254,3 +266,192 @@ func explosion(pos: Vector3, radius: float, col_a: Color, col_b: Color, ground_y
 	burst(pos, col_b, 36, maxf(radius * 1.4, 8.0), 0.36, 1.1, 10.0)
 	dust(Vector3(pos.x, gy + 1.0, pos.z), radius * 0.4, 26, radius * 0.22, Color(0.72, 0.66, 0.6), 1.9)
 	light_flash(pos + Vector3(0, 3, 0), col_b, 18.0, radius * 4.5, 0.7)
+
+
+# ---------------------------------------------------------------- corvos, penas e relâmpagos
+
+func _build_feather_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := 0.11
+	var h := 0.36
+	for plane in 2:
+		var top := Vector3(0, h, 0)
+		var bot := Vector3(0, -h, 0)
+		var s1 := Vector3(w, 0.06, 0) if plane == 0 else Vector3(0, 0.06, w)
+		var s2 := Vector3(-w, 0.06, 0) if plane == 0 else Vector3(0, 0.06, -w)
+		for tri in [[top, s1, bot], [top, bot, s2]]:
+			for v in tri:
+				st.add_vertex(v)
+	return st.commit()
+
+
+func _build_crow_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris := [
+		# corpo
+		[Vector3(0, 0, -0.55), Vector3(-0.1, 0, 0.05), Vector3(0.1, 0, 0.05)],
+		[Vector3(0, 0, -0.55), Vector3(0.1, 0, 0.05), Vector3(-0.1, 0, 0.05)],
+		[Vector3(0, 0, 0.05), Vector3(-0.1, 0, 0.05), Vector3(0, 0, 0.42)],
+		[Vector3(0, 0, 0.05), Vector3(0, 0, 0.42), Vector3(0.1, 0, 0.05)],
+		# asa esquerda
+		[Vector3(-0.06, 0, 0.05), Vector3(-0.92, 0.14, 0.02), Vector3(-0.82, 0.12, 0.34)],
+		[Vector3(-0.06, 0, 0.05), Vector3(-0.82, 0.12, 0.34), Vector3(-0.16, 0, 0.3)],
+		# asa direita
+		[Vector3(0.06, 0, 0.05), Vector3(0.82, 0.12, 0.34), Vector3(0.92, 0.14, 0.02)],
+		[Vector3(0.06, 0, 0.05), Vector3(0.16, 0, 0.3), Vector3(0.82, 0.12, 0.34)],
+		# cauda
+		[Vector3(0, 0, 0.34), Vector3(-0.2, 0, 0.74), Vector3(0.2, 0, 0.74)],
+		[Vector3(0, 0, 0.34), Vector3(0.2, 0, 0.74), Vector3(-0.2, 0, 0.74)],
+	]
+	for tri in tris:
+		for v in tri:
+			st.add_vertex(v)
+	return st.commit()
+
+
+func feathers(pos: Vector3, radius := 2.0, amount := 24, color := Color(0.05, 0.04, 0.06), life := 3.0, speed := 3.0) -> void:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = maxi(amount, 1)
+	p.lifetime = life
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.randomness = 0.7
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = maxf(radius, 0.2)
+	p.direction = Vector3.UP
+	p.spread = 85.0
+	p.initial_velocity_min = speed * 0.35
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -1.6, 0)
+	p.damping_min = 1.4
+	p.damping_max = 2.8
+	p.angular_velocity_min = -240.0
+	p.angular_velocity_max = 240.0
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.35
+	p.color = color
+	p.mesh = _feather_mesh
+	p.material_override = _feather_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = pos
+	add_child(p)
+	p.emitting = true
+	_free_later(p, life + 0.8)
+
+
+## Revoada em espiral; retorna emissor nao ligado (o chamador posiciona e adiciona).
+func crow_flock(color: Color, radius := 6.0, amount := 50, tangential := 14.0, radial := -1.0, life := 2.0) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = maxi(amount, 1)
+	p.lifetime = life
+	p.preprocess = 0.4
+	p.randomness = 0.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = maxf(radius, 0.3)
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 5.0
+	p.tangential_accel_min = tangential * 0.5
+	p.tangential_accel_max = tangential
+	p.radial_accel_min = radial * 0.5
+	p.radial_accel_max = radial
+	p.gravity = Vector3(0, -0.6, 0)
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.9
+	p.scale_amount_max = 1.9
+	p.color = color
+	p.mesh = _crow_mesh
+	p.material_override = _feather_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+func crow_burst(pos: Vector3, color := Color(0.07, 0.055, 0.09), amount := 14, speed := 9.0, life := 0.8) -> void:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = maxi(amount, 1)
+	p.lifetime = life
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.randomness = 0.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.5
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = speed * 0.45
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, 0.8, 0)
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.5
+	p.color = color
+	p.mesh = _crow_mesh
+	p.material_override = _feather_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = pos
+	add_child(p)
+	p.emitting = true
+	_free_later(p, life + 0.6)
+
+
+## Raio procedural entre dois pontos: nucleo claro + brilho, some em duration.
+func lightning(a: Vector3, b: Vector3, color: Color, width := 0.16, duration := 0.35, jag := 0.8) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var segs := 7
+	var pts: Array = [a]
+	for i in range(1, segs):
+		var k := float(i) / float(segs)
+		var base := a.lerp(b, k)
+		var off := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * jag * sin(k * PI)
+		pts.append(base + off)
+	pts.append(b)
+	var mat_core := Util.make_unshaded(color.lerp(Color(1, 1, 1), 0.55), 4.5)
+	var mat_glow := Util.make_unshaded(color, 2.4)
+	mat_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_glow.albedo_color = Color(color.r, color.g, color.b, 0.45)
+	mat_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var meshes: Array = []
+	for i in range(pts.size() - 1):
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[i + 1]
+		var d := p1 - p0
+		var ln := d.length()
+		if ln < 0.001:
+			continue
+		var dirn := d / ln
+		var side := dirn.cross(Vector3.UP)
+		if side.length() < 0.01:
+			side = dirn.cross(Vector3.RIGHT)
+		side = side.normalized()
+		var basis := Basis(side, dirn, side.cross(dirn).normalized())
+		for pass_i in 2:
+			var mi := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = width * 0.36
+			cyl.bottom_radius = width * 0.5
+			cyl.height = ln + width * 0.5
+			cyl.radial_segments = 6
+			cyl.rings = 1
+			mi.mesh = cyl
+			mi.material_override = mat_core if pass_i == 0 else mat_glow
+			var sc := 1.0 if pass_i == 0 else 2.8
+			mi.transform = Transform3D(basis.scaled(Vector3(sc, 1.0, sc)), (p0 + p1) * 0.5)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+			meshes.append(mi)
+	light_flash(a.lerp(b, 0.5), color, 9.0, maxf(a.distance_to(b) * 0.9, 14.0), minf(maxf(duration, 0.05), 0.5))
+	var tw := create_tween()
+	tw.set_parallel(true)
+	for mi in meshes:
+		tw.tween_property(mi, "transparency", 1.0, maxf(duration, 0.03)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(Callable(root, "queue_free"))
+	return root

@@ -1,11 +1,12 @@
 class_name HUD
 extends CanvasLayer
-## Interface: mira com carregamento, barra de técnicas com cooldown,
-## instruções, faixa de título (banner), letterbox cinematográfico e contador de destruição.
+## Interface: mira com carregamento, barra de técnicas do kit atual com cooldown,
+## instruções do personagem, faixa de título (banner), letterbox e contador de destruição.
 
 class Crosshair extends Control:
 	var charge := 0.0
 	var charging := false
+	var charge_color := Color(1.0, 0.52, 0.92)
 
 	func _draw() -> void:
 		var c := size * 0.5
@@ -16,25 +17,22 @@ class Crosshair extends Control:
 			var d := Vector2(cos(a), sin(a))
 			draw_line(c + d * 15.0, c + d * 20.0, Color(1, 1, 1, 0.5), 1.5, true)
 		if charging:
+			var cc := Color(charge_color.r, charge_color.g, charge_color.b, 0.96)
 			draw_arc(c, 24.0, -PI * 0.5, -PI * 0.5 + TAU, 48, Color(0.08, 0.04, 0.14, 0.55), 5.5, true)
-			draw_arc(c, 24.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(charge, 0.0, 1.0), 48, Color(1.0, 0.52, 0.92, 0.96), 4.0, true)
+			draw_arc(c, 24.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(charge, 0.0, 1.0), 48, cc, 4.0, true)
 			if charge >= 0.985:
 				draw_arc(c, 29.5, 0.0, TAU, 44, Color(1.0, 0.86, 1.0, 0.9), 2.0, true)
 
 
-const SLOT_DEFS := [
-	{"id": "void", "key": "1", "name": "VAZIO", "hint": "Domínio", "color": Color(0.68, 0.58, 1.0)},
-	{"id": "purple", "key": "2", "name": "COLAPSO", "hint": "Segure p/ carregar", "color": Color(1.0, 0.5, 0.9)},
-	{"id": "attract", "key": "3", "name": "ATRAÇÃO", "hint": "Implosão", "color": Color(0.36, 0.72, 1.0)},
-	{"id": "repel", "key": "4", "name": "REPULSÃO", "hint": "Onda de choque", "color": Color(0.8, 0.62, 1.0)},
-	{"id": "meteor", "key": "5", "name": "METEORO", "hint": "Impacto colossal", "color": Color(1.0, 0.62, 0.3)},
-]
-
 var main: Node3D
-var powers = null
+var powers: Powers = null
 var root: Control
 var crosshair: Crosshair
+var bar: HBoxContainer
 var slots: Array = []
+var _kit: Dictionary = {}
+var help_panel: Panel
+var help_vb: VBoxContainer
 var bar_top: ColorRect
 var bar_bottom: ColorRect
 var banner_box: VBoxContainer
@@ -43,7 +41,6 @@ var banner_sub: Label
 var banner_alpha := 0.0
 var banner_timer := 0.0
 var stats_label: Label
-var help_panel: Panel
 var letter_target := 0.0
 var letter_now := 0.0
 var _stats_timer := 0.0
@@ -121,6 +118,7 @@ func _ready() -> void:
 	stats_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.08, 0.9))
 	stats_label.add_theme_constant_override("outline_size", 6)
 	stats_label.text = ""
+	_set_kit(Characters.get_character("vazio"))
 
 
 func setup(m: Node3D) -> void:
@@ -128,7 +126,22 @@ func setup(m: Node3D) -> void:
 	powers = m.powers
 	if powers != null:
 		_structures_alive = main.total_destructibles
+		set_kit(powers.kit)
 	_refresh_stats()
+
+
+func set_kit(kit: Dictionary) -> void:
+	if kit.is_empty():
+		return
+	_set_kit(kit)
+
+
+func _set_kit(kit: Dictionary) -> void:
+	_kit = kit
+	var pal: Dictionary = kit.get("palette", {})
+	crosshair.charge_color = pal.get("charge_ui", Color(1.0, 0.52, 0.92))
+	_populate_bar(kit.get("slots", []))
+	_refresh_help()
 
 
 func _mini_label(text: String, fsize: int, color: Color) -> Label:
@@ -150,59 +163,96 @@ func _build_help() -> void:
 	panel.anchor_top = 0.0
 	panel.anchor_bottom = 0.0
 	panel.offset_left = 22
-	panel.offset_right = 22 + 560
+	panel.offset_right = 22 + 580
 	panel.offset_top = 22
-	panel.offset_bottom = 22 + 182
+	panel.offset_bottom = 22 + 198
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.035, 0.095, 0.66)
 	sb.border_color = Color(1, 1, 1, 0.12)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(12)
 	panel.add_theme_stylebox_override("panel", sb)
-	var vb := VBoxContainer.new()
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(vb)
-	vb.anchor_right = 1.0
-	vb.anchor_bottom = 1.0
-	vb.offset_left = 18
-	vb.offset_right = -14
-	vb.offset_top = 12
-	vb.offset_bottom = -10
-	vb.add_theme_constant_override("separation", 3)
+	help_vb = VBoxContainer.new()
+	help_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(help_vb)
+	help_vb.anchor_right = 1.0
+	help_vb.anchor_bottom = 1.0
+	help_vb.offset_left = 18
+	help_vb.offset_right = -14
+	help_vb.offset_top = 12
+	help_vb.offset_bottom = -10
+	help_vb.add_theme_constant_override("separation", 3)
+
+
+func _refresh_help() -> void:
+	if help_vb == null:
+		return
+	for ch in help_vb.get_children():
+		help_vb.remove_child(ch)
+		ch.queue_free()
 	var title := _mini_label("JARDIM DO COLAPSO", 24, Color(1.0, 0.9, 0.72))
 	title.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.25, 0.95))
 	title.add_theme_constant_override("outline_size", 8)
-	vb.add_child(title)
+	help_vb.add_child(title)
 	var sub := _mini_label("fatia jogável · Godot 4.8 · magia colossal e destrutível", 12, Color(0.74, 0.7, 0.92))
-	vb.add_child(sub)
-	var lines := [
-		"WASD  mover   ·   Mouse  câmera   ·   Espaço  pulo duplo   ·   Shift  impulso",
-		"1  Vazio (ultimate)   ·   2 / Clique  Colapso Púrpura (segure e solte)",
-		"3  Atração   ·   4  Repulsão   ·   5  Meteoro   ·   R  restaurar mundo",
-		"Esc  solta o mouse (clique para capturar de novo)",
-	]
+	help_vb.add_child(sub)
+	var short_name: String = String(_kit.get("short", "VAZIO"))
+	var th: Dictionary = _kit.get("palette", {})
+	var trim_col: Color = th.get("trim", Color(0.85, 0.75, 1.0))
+	var hero := _mini_label("Herói: %s   ·   Tab  troca personagem" % short_name, 14, trim_col)
+	hero.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.1, 0.95))
+	hero.add_theme_constant_override("outline_size", 5)
+	help_vb.add_child(hero)
+	var lines: Array = []
+	lines.append("WASD mover  ·  Mouse câmera  ·  Espaço pulo duplo  ·  Shift impulso")
+	var sl: Array = _kit.get("slots", [])
+	if sl.size() >= 5:
+		var n0 := _short_slot(String(sl[0].name))
+		var n1 := _short_slot(String(sl[1].name))
+		var n2 := _short_slot(String(sl[2].name))
+		var n3 := _short_slot(String(sl[3].name))
+		var n4 := _short_slot(String(sl[4].name))
+		lines.append("1  %s   ·   2 / Clique  %s   ·   3 / Dir.  %s" % [n0, n1, n2])
+		lines.append("4  %s   ·   5  %s   ·   R  restaurar mundo" % [n3, n4])
+	lines.append("Esc  solta o mouse (clique para capturar de novo)")
 	for ln in lines:
-		vb.add_child(_mini_label(ln, 13, Color(0.9, 0.88, 0.98)))
+		help_vb.add_child(_mini_label(String(ln), 13, Color(0.9, 0.88, 0.98)))
+
+
+func _short_slot(sname: String) -> String:
+	if sname.length() > 16:
+		return sname.substr(0, 15).strip_edges() + "."
+	return sname
 
 
 func _build_bar() -> void:
-	var bar := HBoxContainer.new()
+	bar = HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bar)
 	bar.anchor_left = 0.5
 	bar.anchor_right = 0.5
 	bar.anchor_top = 1.0
 	bar.anchor_bottom = 1.0
-	bar.offset_left = -400
-	bar.offset_right = 400
+	bar.offset_left = -410
+	bar.offset_right = 410
 	bar.offset_top = -116
 	bar.offset_bottom = -28
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 10)
-	for def in SLOT_DEFS:
+
+
+func _populate_bar(defs: Array) -> void:
+	if bar == null:
+		return
+	for ch in bar.get_children():
+		bar.remove_child(ch)
+		ch.queue_free()
+	slots.clear()
+	for i in defs.size():
+		var def: Dictionary = defs[i]
 		var c: Color = def.color
 		var panel := Panel.new()
-		panel.custom_minimum_size = Vector2(146, 88)
+		panel.custom_minimum_size = Vector2(150, 88)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.055, 0.045, 0.11, 0.8)
@@ -218,15 +268,15 @@ func _build_bar() -> void:
 		panel.add_child(vb)
 		vb.anchor_right = 1.0
 		vb.anchor_bottom = 1.0
-		vb.offset_left = 11
-		vb.offset_right = -10
+		vb.offset_left = 10
+		vb.offset_right = -8
 		vb.offset_top = 6
 		vb.offset_bottom = -6
 		vb.add_theme_constant_override("separation", 1)
 		var top := HBoxContainer.new()
 		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(top)
-		var key := _mini_label("[%s]" % def.key, 13, c)
+		var key := _mini_label("[%d]" % (i + 1), 13, c)
 		top.add_child(key)
 		var spacer := Control.new()
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -235,13 +285,20 @@ func _build_bar() -> void:
 		var cd_label := _mini_label("", 13, Color(1.0, 0.88, 0.78))
 		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		top.add_child(cd_label)
-		var name_label := _mini_label(def.name, 20, Color(0.98, 0.97, 1.0))
+		var sname := String(def.name)
+		var fs := 20
+		if sname.length() > 14:
+			fs = 12
+		elif sname.length() > 10:
+			fs = 15
+		var name_label := _mini_label(sname, fs, Color(0.98, 0.97, 1.0))
 		name_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.12, 0.95))
 		name_label.add_theme_constant_override("outline_size", 6)
+		name_label.clip_text = true
 		vb.add_child(name_label)
-		var hint := _mini_label(def.hint, 11, Color(0.74, 0.72, 0.88))
+		var hint := _mini_label(String(def.hint), 10, Color(0.74, 0.72, 0.88))
 		vb.add_child(hint)
-		slots.append({"def": def, "panel": panel, "sb": sb, "vb": vb, "cd": cd_label, "name": name_label, "hint": hint, "cooling": false, "color": c})
+		slots.append({"idx": i, "def": def, "panel": panel, "sb": sb, "vb": vb, "cd": cd_label, "name": name_label, "hint": hint, "cooling": false, "color": c})
 
 
 func _build_banner() -> void:
@@ -252,8 +309,8 @@ func _build_banner() -> void:
 	banner_box.anchor_right = 0.5
 	banner_box.anchor_top = 0.0
 	banner_box.anchor_bottom = 0.0
-	banner_box.offset_left = -440
-	banner_box.offset_right = 440
+	banner_box.offset_left = -480
+	banner_box.offset_right = 480
 	banner_box.offset_top = 120
 	banner_box.offset_bottom = 260
 	banner_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -283,6 +340,12 @@ func banner(title: String, subtitle: String, color: Color) -> void:
 	if banner_title == null:
 		return
 	banner_title.text = title
+	var fs := 68
+	if title.length() > 13:
+		fs = 48
+	if title.length() > 20:
+		fs = 38
+	banner_title.add_theme_font_size_override("font_size", fs)
 	banner_title.add_theme_color_override("font_color", color)
 	banner_sub.text = subtitle
 	banner_alpha = 1.0
@@ -338,18 +401,20 @@ func _process(delta: float) -> void:
 		crosshair.charging = powers.charging
 		crosshair.queue_redraw()
 		crosshair.visible = letter_now < 0.02 and not powers.locked
+		var cs := powers.charging_slot()
 		for s in slots:
 			var def: Dictionary = s.def
 			var id: String = def.id
-			var cd_left: float = float(powers.cd.get(id, 0.0))
+			var cd_left: float = float(powers.cooldown_of(id))
 			var cooling := cd_left > 0.05
 			var cd_label: Label = s.cd
-			if powers.charging and id == "purple":
-				cd_label.text = "%d%%" % int(round(powers.charge * 100.0))
+			var active_charge := cs == int(s.idx)
+			if active_charge:
+				cd_label.text = "%d%%" % int(round(powers.charging_ratio() * 100.0))
 			elif cooling:
 				cd_label.text = "%.1fs" % cd_left
 			else:
-				cd_label.text = "pronto" if false else ""
+				cd_label.text = ""
 			if cooling != bool(s.cooling):
 				s.cooling = cooling
 				var sb: StyleBoxFlat = s.sb
@@ -361,7 +426,7 @@ func _process(delta: float) -> void:
 					sb.border_color = c
 					sb.bg_color = Color(0.055, 0.045, 0.11, 0.8)
 			var vb: VBoxContainer = s.vb
-			if powers.charging and id == "purple":
+			if active_charge:
 				vb.modulate = Color(1.0, 0.86, 1.0, 1.0)
 			elif cooling:
 				vb.modulate = Color(0.6, 0.6, 0.72, 0.85)

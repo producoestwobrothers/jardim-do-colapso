@@ -63,8 +63,18 @@ func _ready() -> void:
 	total_destructibles = get_tree().get_nodes_in_group("destructible").size()
 	hud.setup(self)
 	var args := OS.get_cmdline_user_args()
-	demo_mode = OS.has_environment("JARDIM_DEMO") or args.has("--demo")
+	var demo_kit := ""
+	for a in args:
+		if a == "--demo":
+			demo_mode = true
+		elif a.begins_with("--demo="):
+			demo_mode = true
+			demo_kit = a.substr(7)
+	if OS.has_environment("JARDIM_DEMO"):
+		demo_mode = true
 	if demo_mode:
+		if demo_kit != "" and demo_kit != "vazio" and Characters.ORDER.has(demo_kit):
+			powers.set_character(demo_kit)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		var dm := Demo.new()
 		dm.main = self
@@ -84,11 +94,12 @@ func _setup_input() -> void:
 		"move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE],
 		"dash": [KEY_SHIFT],
-		"power_void": [KEY_1],
-		"power_purple": [KEY_2],
-		"power_attract": [KEY_3],
-		"power_repel": [KEY_4],
-		"power_meteor": [KEY_5],
+		"power_1": [KEY_1],
+		"power_2": [KEY_2],
+		"power_3": [KEY_3],
+		"power_4": [KEY_4],
+		"power_5": [KEY_5],
+		"switch_char": [KEY_TAB],
 		"reset": [KEY_R],
 	}
 	for act in key_actions:
@@ -101,16 +112,18 @@ func _setup_input() -> void:
 			InputMap.action_add_event(act, ev)
 	var lmb := InputEventMouseButton.new()
 	lmb.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("power_purple", lmb)
+	InputMap.action_add_event("power_2", lmb)
 	var rmb := InputEventMouseButton.new()
 	rmb.button_index = MOUSE_BUTTON_RIGHT
-	InputMap.action_add_event("power_attract", rmb)
+	InputMap.action_add_event("power_3", rmb)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset") and not demo_mode:
 		Engine.time_scale = 1.0
 		get_tree().call_deferred("reload_current_scene")
+	elif event.is_action_pressed("switch_char") and not demo_mode:
+		powers.switch_character()
 
 
 # ------------------------------------------------------------------ ambiente
