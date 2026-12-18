@@ -7,7 +7,6 @@ extends Ability
 const CHARGE_TIME := 1.1
 const FLIGHT_MIN := 0.34
 const FLIGHT_MAX := 0.62
-const MARK_LIFE := 16.0
 const MIN_DIST := 10.0
 const MAX_DIST := 46.0
 const MAX_MARKS := 5
@@ -185,13 +184,14 @@ func _tick(_delta: float, dt_r: float) -> void:
 			orbs.remove_at(i)
 			_land(f)
 
-	# marcas vivas (até MAX_MARKS): anel pulsando, faíscas e luz
+	# marcas vivas (até MAX_MARKS): ficam para sempre até serem usadas pelo
+	# Teletransporte ou substituídas pela mais antiga ao lançar o 6º kunai
 	for i in range(marks.size() - 1, -1, -1):
 		var m: Dictionary = marks[i]
 		m.t = float(m.t) + dt_r
 		var mt: float = m.t
 		var mnode: Node3D = m.node
-		if mt >= MARK_LIFE or not is_instance_valid(mnode):
+		if not is_instance_valid(mnode):
 			_remove_mark(i)
 			continue
 		var ring: MeshInstance3D = m.ring
@@ -350,7 +350,7 @@ func _land(f: Dictionary) -> void:
 	node.add_child(light)
 
 	marks.append({
-		"node": node, "t": 0.0, "life": MARK_LIFE, "x": tx, "y": gy, "z": tz,
+		"node": node, "t": 0.0, "x": tx, "y": gy, "z": tz,
 		"mat": mat, "ring": ring, "light": light, "spark_t": 0.0,
 		"phase": float(marks.size()) * 1.3,
 	})
