@@ -1,7 +1,7 @@
 class_name RelampagoKunai
 extends Ability
 ## KUNAI DA MARCA: segure para carregar de 1 a 5 kunais e solte para
-## arremessar todos num único disparo em leque até o ponto mirado.
+## arremessar todos num único disparo num leque aberto em direção ao ponto mirado.
 ## Cada kunai crava no solo e deixa uma marca de relâmpago (até 5 ao mesmo
 ## tempo) que o Teletransporte (slot 3) pode alcançar.
 
@@ -11,7 +11,10 @@ const FLIGHT_MAX := 0.62
 const MIN_DIST := 10.0
 const MAX_DIST := 70.0
 const MAX_MARKS := 5
-const FAN_STEP := 0.13
+# Leque aberto: ~20,6° entre kunais vizinhas (com 5 kunais, ~82° de abertura total).
+const FAN_STEP := 0.36
+# Cada kunai fora do centro fica um pouco mais perto, para o leque cobrir também a profundidade.
+const FAN_NEAR := 0.09
 
 var charging := false
 var charge := 0.0
@@ -286,7 +289,7 @@ func _throw(n: int) -> void:
 		var off := float(i) - mid
 		var ang := base_ang + off * FAN_STEP
 		var dir_i := Vector3(sin(ang), 0.0, cos(ang))
-		var dist := clampf(base_dist * (1.06 - 0.05 * absf(off)), 5.0, MAX_DIST)
+		var dist := clampf(base_dist * (1.06 - FAN_NEAR * absf(off)), 5.0, MAX_DIST)
 		var tx := pl.x + dir_i.x * dist
 		var tz := pl.z + dir_i.z * dist
 		var rfl := Vector2(tx, tz)
