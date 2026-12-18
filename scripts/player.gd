@@ -12,6 +12,8 @@ const DASH_SPEED := 27.0
 const DASH_TIME := 0.18
 const DASH_CD := 0.75
 const BASE_FOV := 74.0
+const AIM_FOV_ZOOM := 7.0
+const CAM_DIST := 5.4
 const SENS := 0.0021
 const ORB_BASE := Color(0.45, 0.85, 1.0)
 const ORB_CHARGE := Color(0.95, 0.42, 1.0)
@@ -45,6 +47,9 @@ var staff_raise := 0.0
 var _target_staff_raise := 0.0
 var walk_phase := 0.0
 var _bob := 0.0
+var aiming := false
+var aim_blend := 0.0
+var _capture_ignore := false
 
 # câmera cinematográfica
 var cinematic_active := false
@@ -84,7 +89,7 @@ func _ready() -> void:
 	add_child(pivot)
 	arm = SpringArm3D.new()
 	arm.name = "BracoCamera"
-	arm.spring_length = 5.4
+	arm.spring_length = CAM_DIST
 	arm.margin = 0.25
 	arm.collision_mask = 1
 	var sph := SphereShape3D.new()
@@ -150,10 +155,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _input_locked():
 		var mm := event as InputEventMouseMotion
-		yaw -= mm.relative.x * SENS
-		pitch = clampf(pitch - mm.relative.y * SENS, -1.1, 0.55)
+		var sens := SENS * lerpf(1.0, 0.82, aim_blend)
+		yaw -= mm.relative.x * sens
+		pitch = clampf(pitch - mm.relative.y * sens, lerpf(-1.1, -1.25, aim_blend), lerpf(0.55, 1.18, aim_blend))
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _input_locked():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_capture_ignore = true
 
 
 func _physics_process(delta: float) -> void:
@@ -170,7 +177,26 @@ func _physics_process(delta: float) -> void:
 		dir = dir.normalized()
 
 	var pw = main.powers
-	if not locked and captured and pw != null:
+	var interactive: bool = not locked and captured and not main.demo_mode
+	if not interactive:
+		aiming = false
+		_capture_ignore = false
+		if pw != null:
+			pw.attack_release()
+	elif _capture_ignore:
+		aiming = false
+		if pw != null:
+			pw.attack_release()
+		if not Input.is_action_pressed("basic_attack") and not Input.is_action_pressed("aim"):
+			_capture_ignore = false
+	else:
+		aiming = Input.is_action_pressed("aim")
+		if pw != null:
+			if Input.is_action_just_pressed("basic_attack"):
+				pw.attack_press()
+			if Input.is_action_just_released("basic_attack"):
+				pw.attack_release()
+	if interactive and pw != null:
 		for i in 5:
 			var act := "power_%d" % (i + 1)
 			if Input.is_action_just_pressed(act):
@@ -283,6 +309,16 @@ func staff_tip() -> Vector3:
 	return staff_orb.global_position
 
 
+## Ponto de saída do ataque básico: cajado em 3ª pessoa, canto da câmera em 1ª.
+func muzzle_pos(dir: Vector3) -> Vector3:
+	if aim_blend > 0.5:
+		var b := cam.global_transform.basis
+		var p := cam.global_position + dir * 0.6 + b.x * 0.16 - b.y * 0.13
+		p.y = maxf(p.y, Util.height(p.x, p.z) + 0.18)
+		return p
+	return staff_tip() + dir * 0.55
+
+
 func forward() -> Vector3:
 	var f := -global_transform.basis.z
 	f.y = 0.0
@@ -381,6 +417,13 @@ func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.05)
 	rotation.y = yaw
 
+	# mira em 1ª pessoa enquanto o botão direito fica segurado
+	var aim_target := 1.0 if aiming and not cinematic_active and not _input_locked() else 0.0
+	aim_blend = lerpf(aim_blend, aim_target, 1.0 - exp(-real * 13.0))
+	if absf(aim_blend - aim_target) < 0.004:
+		aim_blend = aim_target
+	pitch = clampf(pitch, lerpf(-1.1, -1.25, aim_blend), lerpf(0.55, 1.18, aim_blend))
+
 	# decaimentos
 	fov_kick = lerpf(fov_kick, 0.0, 1.0 - exp(-delta * 5.5))
 	recoil_amt = lerpf(recoil_amt, 0.0, 1.0 - exp(-delta * 7.0))
@@ -403,10 +446,18 @@ func _process(delta: float) -> void:
 	var cape_target := 0.14 + clampf(speed2d / 12.0, 0.0, 1.0) * 0.8 + sin(Time.get_ticks_msec() * 0.004) * 0.04 + (0.25 if dash_t > 0.0 else 0.0)
 	cape.rotation.x = lerpf(cape.rotation.x, cape_target, 1.0 - exp(-delta * 9.0))
 
-	# câmera
-	pivot.position = Vector3(0.42, 1.72 + _bob * 0.6, 0.0)
-	pivot.rotation.x = pitch + recoil_amt
-	var target_fov := BASE_FOV - charge_fx * 11.0 + fov_kick + clampf(speed2d - 7.0, 0.0, 9.0) * 0.55
+	# câmera (3ª pessoa ↔ 1ª pessoa na mira)
+	var k := aim_blend
+	pivot.position = Vector3(lerpf(0.42, 0.0, k), lerpf(1.72, 1.64, k) + _bob * 0.6, 0.0)
+	pivot.rotation.x = pitch + recoil_amt * (1.0 - 0.4 * k)
+	var cam_len := lerpf(CAM_DIST, 0.0, k)
+	if absf(arm.spring_length - cam_len) > 0.002:
+		arm.spring_length = cam_len
+	if model != null:
+		var show_model := k <= 0.7
+		if model.visible != show_model:
+			model.visible = show_model
+	var target_fov := BASE_FOV - charge_fx * 11.0 + fov_kick + clampf(speed2d - 7.0, 0.0, 9.0) * 0.55 - AIM_FOV_ZOOM * k
 	cam.fov = lerpf(cam.fov, target_fov, 1.0 - exp(-delta * 9.0))
 
 	if cinematic_active:

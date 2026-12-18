@@ -6,16 +6,21 @@ extends CanvasLayer
 class Crosshair extends Control:
 	var charge := 0.0
 	var charging := false
+	var aim := 0.0
 	var charge_color := Color(1.0, 0.52, 0.92)
 
 	func _draw() -> void:
 		var c := size * 0.5
-		draw_arc(c, 11.0, 0.0, TAU, 40, Color(1, 1, 1, 0.55), 1.5, true)
-		draw_circle(c, 2.3, Color(1, 1, 1, 0.92))
+		var a := clampf(aim, 0.0, 1.0)
+		var wcol := Color(1, 1, 1, 0.55 + 0.35 * a)
+		draw_arc(c, lerpf(11.0, 7.0, a), 0.0, TAU, 40, wcol, 1.5 + 0.4 * a, true)
+		draw_circle(c, 2.3 - 0.4 * a, Color(1, 1, 1, 0.92))
 		for i in 4:
-			var a := float(i) * PI * 0.5 + PI * 0.25
-			var d := Vector2(cos(a), sin(a))
-			draw_line(c + d * 15.0, c + d * 20.0, Color(1, 1, 1, 0.5), 1.5, true)
+			var ang := float(i) * PI * 0.5 + PI * 0.25
+			var d := Vector2(cos(ang), sin(ang))
+			draw_line(c + d * lerpf(15.0, 11.5, a), c + d * lerpf(20.0, 16.0, a), Color(1, 1, 1, 0.5 + 0.35 * a), 1.5, true)
+		if a > 0.02:
+			draw_arc(c, lerpf(27.0, 19.0, a), 0.0, TAU, 48, Color(1, 1, 1, 0.22 * a), 1.2, true)
 		if charging:
 			var cc := Color(charge_color.r, charge_color.g, charge_color.b, 0.96)
 			draw_arc(c, 24.0, -PI * 0.5, -PI * 0.5 + TAU, 48, Color(0.08, 0.04, 0.14, 0.55), 5.5, true)
@@ -165,7 +170,7 @@ func _build_help() -> void:
 	panel.offset_left = 22
 	panel.offset_right = 22 + 580
 	panel.offset_top = 22
-	panel.offset_bottom = 22 + 198
+	panel.offset_bottom = 22 + 224
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.035, 0.095, 0.66)
 	sb.border_color = Color(1, 1, 1, 0.12)
@@ -212,8 +217,9 @@ func _refresh_help() -> void:
 		var n2 := _short_slot(String(sl[2].name))
 		var n3 := _short_slot(String(sl[3].name))
 		var n4 := _short_slot(String(sl[4].name))
-		lines.append("1  %s   ·   2 / Clique  %s   ·   3 / Dir.  %s" % [n0, n1, n2])
+		lines.append("1  %s   ·   2  %s   ·   3  %s" % [n0, n1, n2])
 		lines.append("4  %s   ·   5  %s   ·   R  restaurar mundo" % [n3, n4])
+	lines.append("Botão esquerdo  ataque básico  ·  Segure botão direito  mirar em 1ª pessoa")
 	lines.append("Esc  solta o mouse (clique para capturar de novo)")
 	for ln in lines:
 		help_vb.add_child(_mini_label(String(ln), 13, Color(0.9, 0.88, 0.98)))
@@ -399,6 +405,10 @@ func _process(delta: float) -> void:
 	if powers != null:
 		crosshair.charge = powers.charge
 		crosshair.charging = powers.charging
+		if main != null and main.player != null:
+			crosshair.aim = float(main.player.aim_blend)
+		else:
+			crosshair.aim = 0.0
 		crosshair.queue_redraw()
 		crosshair.visible = letter_now < 0.02 and not powers.locked
 		var cs := powers.charging_slot()

@@ -40,23 +40,31 @@ Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de 
 | `Espaço` | Pulo duplo |
 | `Shift` | Dash / impulso |
 | `1`–`5` | Técnicas do personagem atual (slots 1 a 5) |
-| Botão esquerdo | Slot 2 (segure para carregar nos kits com carga) |
-| Botão direito | Slot 3 |
+| Botão esquerdo | Ataque básico do personagem (segure para repetir; cada um tem o seu) |
+| Botão direito (segurar) | Mirar em 1ª pessoa; solte para voltar à 3ª pessoa |
 | `Tab` | Troca de personagem: Vazio → Corvo → Relâmpago |
 | `R` | Restaurar o mundo (reconstrói tudo) |
 | `Esc` | Soltar o mouse |
 
+## Ataques básicos e mira
+
+- **Botão esquerdo** — ataque básico do personagem atual (clique ou segure para repetir), com dano pequeno em área:
+  - **Vazio — Orbe Menor:** orbe púrpura em linha reta com rastro; explode em área de ~1,9 m.
+  - **Corvo — Pena Sombria:** projétil carmesim/negro mais rápido, com penas e revoada curta no impacto (~1,7 m).
+  - **Relâmpago — Faísca:** raio instantâneo no ponto mirado (até 40 m), o mais rápido dos três (~1,6 m).
+- **Botão direito (segurar)** — mira em 1ª pessoa: a câmera passa para os olhos do mago com a mira no centro, leve zoom e limite maior de olhar para cima/baixo; ataque básico e técnicas miram por ela. Ao soltar, a câmera volta suavemente para a 3ª pessoa.
+
 ## Poderes e tempos
 
-Cada personagem tem 5 técnicas com recargas próprias; as barras de baixo mostram os espaços do kit atual.
+Cada personagem tem 5 técnicas nas teclas `1`–`5`, com recargas próprias; as barras de baixo mostram os espaços do kit atual.
 
 **Mago do Vazio** (kit original, preservado)
 
 | Tecla | Poder | Recarga | Comportamento |
 | --- | --- | --- | --- |
 | `1` | Vazio (ultimate) | 15 s | Câmera cinematográfica em órbita, letterbox, câmera lenta; domo de energia com núcleo negro, anéis de acreção e ondas que rasgam estruturas em até 20,5 m; colapso final com cratera, fireball, choque e debris. |
-| `2` / botão esquerdo | Colapso Púrpura | 2,6 s | Segure para carregar (1,45 s) e solte: o orbe atravessa o cenário e explode ao atingir o alvo (ou o chão), destruindo estruturas num raio de até ~14 m no carregamento máximo. |
-| `3` / botão direito | Atração | 7 s | Orbe viaja até o ponto mirado, abre uma zona de sucção de 1,65 s que arranca e puxa estruturas, depois implode e colapsa. |
+| `2` | Colapso Púrpura | 2,6 s | Segure para carregar (1,45 s) e solte: o orbe atravessa o cenário e explode ao atingir o alvo (ou o chão), destruindo estruturas num raio de até ~14 m no carregamento máximo. |
+| `3` | Atração | 7 s | Orbe viaja até o ponto mirado, abre uma zona de sucção de 1,65 s que arranca e puxa estruturas, depois implode e colapsa. |
 | `4` | Repulsão | 5 s | Onda de choque em cone/raio de 13,5 m à frente do mago, arrancando pilares, casas, árvores e flores. |
 | `5` | Meteoro | 10 s | Rocha em chamas cai em 1,35 s sobre o ponto mirado; impacto com fireball, onda de choque, cratera, hitstop e tremor. |
 
@@ -65,8 +73,8 @@ Cada personagem tem 5 técnicas com recargas próprias; as barras de baixo mostr
 | Tecla | Poder | Recarga | Comportamento |
 | --- | --- | --- | --- |
 | `1` | Avatar Colossal | 16 s | Constructo gigante espectral ergue-se sobre o alvo, desce a lâmina colossal em câmera lenta (0,24x) e explode numa cratera de ~14 m, destruindo num raio de ~17 m. |
-| `2` / botão esquerdo | Bola de Fogo | 3 s | Segure (até 1,1 s) para carregar e solte: projétil flamejante com rastro; impacto com explosão, cratera e destruição em área de até ~8,7 m. |
-| `3` / botão direito | Genjutsu dos Corvos | 8 s | Marca o alvo com anel e revoada de corvos em espiral; o rasgo central destrói estruturas num raio de ~9 m. |
+| `2` | Bola de Fogo | 3 s | Segure (até 1,1 s) para carregar e solte: projétil flamejante com rastro; impacto com explosão, cratera e destruição em área de até ~8,7 m. |
+| `3` | Genjutsu dos Corvos | 8 s | Marca o alvo com anel e revoada de corvos em espiral; o rasgo central destrói estruturas num raio de ~9 m. |
 | `4` | Chama Negra | 7 s | Abre uma zona de fogo que pulsa 8 vezes em ~3,4 s, incendiando e derrubando o que estiver em volta (raio de 6,5 m). |
 | `5` | Clones de Corvos | 6 s | Três clones espectrais avançam em leque e explodem em penas e corvos, cada um numa cratera de 4,6 m. |
 
@@ -75,8 +83,8 @@ Cada personagem tem 5 técnicas com recargas próprias; as barras de baixo mostr
 | Tecla | Poder | Recarga | Comportamento |
 | --- | --- | --- | --- |
 | `1` | Redemoinho Relâmpago | 15 s | Câmera cinematográfica com slowmo: 4 cortes relâmpago em sequência em volta do alvo, com afterimages, e trovão central que abre cratera de ~10 m e destrói num raio de ~11 m. |
-| `2` / botão esquerdo | Kunai da Marca | 2 s | Segure para escolher a distância (10–46 m) e solte: o kunai crava no chão e deixa uma marca de relâmpago permanente (até 5 kunai cravados ao mesmo tempo; a marca só sai quando usada pelo Teletransporte ou substituída pela mais antiga ao lançar o 6º). |
-| `3` / botão direito | Teletransporte | 3 s | Salta instantaneamente até a marca de kunai mais próxima do ponto mirado pela mira (a marca usada é consumida), com rastro de relâmpago, afterimage e impacto em raio de 4,4 m (sem marca, avisa e não gasta carga). |
+| `2` | Kunai da Marca | 2 s | Segure para escolher a distância (10–46 m) e solte: o kunai crava no chão e deixa uma marca de relâmpago permanente (até 5 kunai cravados ao mesmo tempo; a marca só sai quando usada pelo Teletransporte ou substituída pela mais antiga ao lançar o 6º). |
+| `3` | Teletransporte | 3 s | Salta instantaneamente até a marca de kunai mais próxima do ponto mirado pela mira (a marca usada é consumida), com rastro de relâmpago, afterimage e impacto em raio de 4,4 m (sem marca, avisa e não gasta carga). |
 | `4` | Lâmina Relâmpago | 4,5 s | Corte instantâneo em linha (até 27 m) na direção da mira, rasgando o chão em crateras e destruindo num corredor de 3,4 m para cada lado. |
 | `5` | Clones Relâmpago | 8 s | Três clones espectrais atravessam o alvo em sequência, cada um com um corte em linha que rasga o chão e destrói em área. |
 
@@ -128,8 +136,9 @@ scripts/
   world.gd              cenário procedural, colisores, relevo, ponte, crateras (class_name World)
   characters.gd         catálogo dos 3 personagens: nome, tema, paleta e os 5 slots de cada kit
   mage_model.gd         construtor do mago procedural reutilizado pelo player, clones e avatar
-  player.gd             mago CharacterBody3D, câmera SpringArm, câmera cinematográfica, aim_point, paleta e blink
-  powers.gd             maestro dos kits: cria as 5 habilidades do personagem atual, input, cooldowns, troca com Tab
+  player.gd             mago CharacterBody3D, câmera SpringArm 3ª/1ª pessoa (mira), câmera cinematográfica, aim_point, paleta e blink
+  powers.gd             maestro dos kits: cria as 5 habilidades e o ataque básico do personagem, input, cooldowns, troca com Tab
+  basic_attack.gd       ataque básico do botão esquerdo (orbe do Vazio, pena do Corvo, faísca do Relâmpago)
   abilities/            uma skill por arquivo (classe base Ability + 5 do Vazio, 5 do Corvo, 5 do Relâmpago)
   fx.gd                 fábrica de efeitos: explosões, fireballs, ondas, partículas, penas/corvos, relâmpagos, rastros
   post_fx.gd            pós-processamento: aberração, blur radial, distorção, flash, grain, vinheta, shock

@@ -3,6 +3,8 @@ extends Node3D
 ## Maestro dos kits: guarda o personagem atual, cria as 5 habilidades do kit,
 ## repassa input/ticks e expoe o estado para HUD, demo e compatibilidade.
 
+const BASIC_ATTACK_SCRIPT := preload("res://scripts/basic_attack.gd")
+
 const KIT_SCRIPTS := {
 	"vazio": [
 		"res://scripts/abilities/vazio_void.gd",
@@ -35,6 +37,7 @@ var rng := RandomNumberGenerator.new()
 var current_id := "vazio"
 var kit: Dictionary = {}
 var _abilities: Array = []
+var basic = null
 
 # ------------------------------------------------------------------ getters de estado
 var locked: bool:
@@ -86,6 +89,10 @@ func setup(m: Node3D) -> void:
 	sfx = m.sfx
 	player = m.player
 	rng.seed = 1337
+	basic = BASIC_ATTACK_SCRIPT.new()
+	basic.name = "AtaqueBasico"
+	add_child(basic)
+	basic.setup(self, m)
 	set_character("vazio")
 
 
@@ -104,6 +111,8 @@ func set_character(id: String, silent := false) -> void:
 		_abilities.append(ab)
 	if player != null:
 		player.apply_palette(kit.palette)
+	if basic != null:
+		basic.set_character(id)
 	if main != null and main.post != null:
 		for h in ["charge", "attract", "domain", "genjutsu", "avatar", "black_flame", "whirl"]:
 			main.post.clear_hold(h)
@@ -176,6 +185,24 @@ func release_slot(i: int) -> void:
 		return
 	if a.mode() == "hold":
 		a.hold_end()
+
+
+# ------------------------------------------------------------------ ataque básico (botão esquerdo)
+
+func attack_press() -> void:
+	if basic != null:
+		basic.press()
+
+
+func attack_release() -> void:
+	if basic != null:
+		basic.release()
+
+
+func basic_debug() -> Dictionary:
+	if basic == null:
+		return {}
+	return basic.debug_state()
 
 
 # Wrappers de compatibilidade (demo do Vazio e chamadas antigas)

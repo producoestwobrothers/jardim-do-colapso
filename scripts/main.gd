@@ -110,12 +110,14 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = kc
 			InputMap.action_add_event(act, ev)
-	var lmb := InputEventMouseButton.new()
-	lmb.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("power_2", lmb)
-	var rmb := InputEventMouseButton.new()
-	rmb.button_index = MOUSE_BUTTON_RIGHT
-	InputMap.action_add_event("power_3", rmb)
+	for mo in [["basic_attack", MOUSE_BUTTON_LEFT], ["aim", MOUSE_BUTTON_RIGHT]]:
+		var act_name: String = mo[0]
+		if InputMap.has_action(act_name):
+			InputMap.erase_action(act_name)
+		InputMap.add_action(act_name, 0.3)
+		var mb := InputEventMouseButton.new()
+		mb.button_index = mo[1]
+		InputMap.action_add_event(act_name, mb)
 
 
 func _unhandled_input(event: InputEvent) -> void:
