@@ -378,31 +378,22 @@ func _run_relampago() -> void:
 	await _wait(2.8)
 	await _shot("01_relampago_chegada")
 
-	# ---------------------------------------------------------------- Kunai da Marca (5 marcas) - vila
+	# ---------------------------------------------------------------- Kunai da Marca (1 disparo com ate 5 kunais) - vila
 	var base := Vector3(-0.5, Util.height(-0.5, -27.5) + 0.2, -27.5)
 	player.teleport(base, 0.0, -0.05)
 	await _wait(0.85)
-	# 1o kunai: carga completa (ate 46 m), com as capturas de carregamento e voo
+	# segura ate carregar 5/5 e solta: 5 kunais em leque num unico disparo
 	powers.press_slot(1)
 	await _wait(0.72)
 	await _shot("02_kunai_carregando")
-	await _wait(0.5)
+	await _wait_until(func() -> bool: return int(powers.ability_debug(1).get("count", 0)) >= 5, 2.5)
+	await _wait(0.06)
 	powers.release_slot(1)
 	await _wait_until(func() -> bool: return _orb_far(1, 7.0), 2.5)
 	await _shot("03_kunai_voo")
-	await _wait_until(func() -> bool: return _kunai_marks() >= 1, 3.0)
-	# mais 4 kunais em leque, curtos, para fechar 5 marcas simultaneas
-	for ang in [-0.5, 0.5, -0.95, 0.95]:
-		player.teleport(base, float(ang), -0.05)
-		await _wait_until(func() -> bool: return float(powers.cooldown_of("kunai")) <= 0.05, 3.0)
-		await _wait(0.18)
-		var antes := _kunai_marks()
-		powers.press_slot(1)
-		await _wait(0.2)
-		powers.release_slot(1)
-		await _wait_until(func() -> bool: return _kunai_marks() >= antes + 1, 3.0)
-		await _wait(0.06)
-	print("[demo] kunai: marcas=%d/5" % _kunai_marks())
+	await _wait_until(func() -> bool: return _kunai_marks() >= 5, 3.0)
+	await _wait(0.12)
+	print("[demo] kunai: 1 disparo, marcas=%d/5" % _kunai_marks())
 	player.teleport(base, 0.0, -0.07)
 	await _wait(0.4)
 	await _shot("04_kunai_marca")

@@ -1,20 +1,26 @@
 class_name RelampagoKunai
 extends Ability
-## KUNAI DA MARCA: segure para escolher a distância e solte para arremessar.
-## O kunai crava no solo e deixa uma marca de relâmpago (até 5 ao mesmo tempo)
-## que o Teletransporte (slot 3) pode alcançar.
+## KUNAI DA MARCA: segure para carregar de 1 a 5 kunais e solte para
+## arremessar todos num único disparo num leque aberto em direção ao ponto mirado.
+## Cada kunai crava no solo e deixa uma marca de relâmpago (até 5 ao mesmo
+## tempo) que o Teletransporte (slot 3) pode alcançar.
 
-const CHARGE_TIME := 1.1
+const CHARGE_TIME := 1.4
 const FLIGHT_MIN := 0.34
 const FLIGHT_MAX := 0.62
 const MIN_DIST := 10.0
-const MAX_DIST := 46.0
+const MAX_DIST := 70.0
 const MAX_MARKS := 5
+# Leque aberto: ~20,6° entre kunais vizinhas (com 5 kunais, ~82° de abertura total).
+const FAN_STEP := 0.36
+# Cada kunai fora do centro fica um pouco mais perto, para o leque cobrir também a profundidade.
+const FAN_NEAR := 0.09
 
 var charging := false
 var charge := 0.0
 var orbs: Array = []
 var marks: Array = []
+var _shown_count := 1
 
 var _hold_on := false
 var _ring_shader: Shader = preload("res://shaders/ring.gdshader")
@@ -32,14 +38,23 @@ func charge_ratio() -> float:
 	return charge
 
 
+## Quantidade de kunais carregados (1 a 5) conforme o tempo segurando.
+func charge_count() -> int:
+	return clampi(1 + int(floor(charge * float(MAX_MARKS - 1) + 0.0001)), 1, MAX_MARKS)
+
+
+func charge_text() -> String:
+	return "%d/%d" % [charge_count(), MAX_MARKS]
+
+
 func debug_state() -> Dictionary:
 	var mt := 0.0
 	if not marks.is_empty():
 		mt = float(marks[0].t)
 	return {
 		"active": charging or not orbs.is_empty(), "t": mt,
-		"charging": charging, "charge": charge, "orbs": orbs.size(),
-		"mark": not marks.is_empty(), "marks": marks.size(),
+		"charging": charging, "charge": charge, "count": charge_count() if charging else 0,
+		"orbs": orbs.size(), "mark": not marks.is_empty(), "marks": marks.size(),
 	}
 
 
@@ -114,6 +129,7 @@ func hold_start() -> void:
 		return
 	charging = true
 	charge = 0.0
+	_shown_count = 1
 	sfx.play("charge", -4.0, 1.35)
 
 
@@ -121,13 +137,13 @@ func hold_end() -> void:
 	if not charging:
 		return
 	charging = false
-	var c := maxf(charge, 0.12)
+	var n := charge_count()
 	charge = 0.0
 	player.set_charge_fx(0.0)
 	if _hold_on:
 		main.post.clear_hold("charge")
 		_hold_on = false
-	_throw(c)
+	_throw(n)
 
 
 func cancel() -> void:
@@ -138,6 +154,7 @@ func cancel() -> void:
 		if _hold_on:
 			main.post.clear_hold("charge")
 			_hold_on = false
+	_shown_count = 1
 	_cleanup_holds()
 	for i in range(orbs.size() - 1, -1, -1):
 		var node = orbs[i].get("node")
@@ -151,6 +168,11 @@ func _tick(_delta: float, dt_r: float) -> void:
 	if charging:
 		charge = minf(charge + dt_r / CHARGE_TIME, 1.0)
 		var c := charge
+		var n_now := charge_count()
+		if n_now != _shown_count:
+			_shown_count = n_now
+			fx.burst(player.staff_tip(), Color(1.0, 0.9, 0.46), 5, 3.0, 0.14, 0.28, 1.0)
+			sfx.play("charge", -12.0, 1.22 + 0.07 * float(n_now))
 		player.set_charge_fx(c)
 		player.add_shake(dt_r * c * 0.9)
 		main.post.set_hold("charge", {
@@ -250,54 +272,65 @@ func _make_kunai(blade_col: Color) -> Node3D:
 	return root
 
 
-func _throw(c: float) -> void:
+func _throw(n: int) -> void:
+	n = clampi(n, 1, MAX_MARKS)
 	start_cooldown()
 	var start := player.staff_tip()
-	var aimp := player.aim_point(95.0)
+	var aimp := player.aim_point(150.0)
 	var pl := player.global_position
 	var flat := Vector2(aimp.x - pl.x, aimp.z - pl.z)
 	var dirh := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else player.forward()
-	var want := lerpf(MIN_DIST, MAX_DIST, c)
-	var dist := clampf(flat.length(), 5.0, want)
-	var tx := pl.x + dirh.x * dist
-	var tz := pl.z + dirh.z * dist
-	var rfl := Vector2(tx, tz)
-	if rfl.length() > 94.0:
-		rfl = rfl.normalized() * 94.0
-		dirh = Vector3(rfl.x - pl.x, 0.0, rfl.y - pl.z).normalized()
-		tx = rfl.x
-		tz = rfl.y
-		dist = Vector2(tx - pl.x, tz - pl.z).length()
-	var gy := Util.height(tx, tz)
-	var end := Vector3(tx, gy + 0.05, tz)
+	var base_ang := atan2(dirh.x, dirh.z)
+	var base_dist := clampf(flat.length(), 5.0, MAX_DIST) if flat.length() > 0.5 else MIN_DIST
+	var mid := float(n - 1) * 0.5
+	var size_scale := 1.15 + 0.05 * float(n - 1)
+	var light_energy := 2.2 if n == 1 else 1.5
+	for i in n:
+		var off := float(i) - mid
+		var ang := base_ang + off * FAN_STEP
+		var dir_i := Vector3(sin(ang), 0.0, cos(ang))
+		var dist := clampf(base_dist * (1.06 - FAN_NEAR * absf(off)), 5.0, MAX_DIST)
+		var tx := pl.x + dir_i.x * dist
+		var tz := pl.z + dir_i.z * dist
+		var rfl := Vector2(tx, tz)
+		if rfl.length() > 94.0:
+			rfl = rfl.normalized() * 94.0
+			tx = rfl.x
+			tz = rfl.y
+			dir_i = Vector3(tx - pl.x, 0.0, tz - pl.z).normalized()
+			dist = Vector2(tx - pl.x, tz - pl.z).length()
+		var gy := Util.height(tx, tz)
+		var end := Vector3(tx, gy + 0.05, tz)
+		var dr := clampf((dist - 5.0) / (MAX_DIST - 5.0), 0.0, 1.0)
+		var dur := lerpf(FLIGHT_MIN, FLIGHT_MAX, dr) + 0.035 * absf(off)
 
-	var node := Node3D.new()
-	node.position = start
-	node.rotation.y = atan2(-dirh.x, -dirh.z)
-	var mesh_root := _make_kunai(Color(0.8, 0.9, 1.0))
-	mesh_root.scale = Vector3.ONE * (1.15 + 0.35 * c)
-	node.add_child(mesh_root)
-	var trail := fx.make_trail(Color(0.78, 0.88, 1.0), 0.55, 40)
-	trail.position = Vector3(0, 0, 0.3)
-	node.add_child(trail)
-	trail.emitting = true
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.88, 0.44)
-	light.light_energy = 2.2
-	light.omni_range = 7.5
-	node.add_child(light)
-	powers.add_child(node)
+		var node := Node3D.new()
+		node.position = start
+		node.rotation.y = atan2(-dir_i.x, -dir_i.z)
+		var mesh_root := _make_kunai(Color(0.8, 0.9, 1.0))
+		mesh_root.scale = Vector3.ONE * size_scale
+		node.add_child(mesh_root)
+		var trail := fx.make_trail(Color(0.78, 0.88, 1.0), 0.55, 40)
+		trail.position = Vector3(0, 0, 0.3)
+		node.add_child(trail)
+		trail.emitting = true
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.88, 0.44)
+		light.light_energy = light_energy
+		light.omni_range = 7.5
+		node.add_child(light)
+		powers.add_child(node)
 
-	orbs.append({
-		"node": node, "start": start, "end": end, "t": 0.0,
-		"dur": lerpf(FLIGHT_MIN, FLIGHT_MAX, c), "arc": 2.2 + 1.1 * c, "dist": dist,
-	})
-	sfx.play("dash", -3.0, 1.25 + 0.15 * c)
+		orbs.append({
+			"node": node, "start": start, "end": end, "t": 0.0, "dur": dur,
+			"arc": 2.2 + 1.3 * dr, "dist": dist, "total": n, "idx": i,
+		})
+	sfx.play("dash", -3.0, 1.25 + 0.03 * float(n))
 	sfx.play("zap", -6.0, 1.3)
 	player.staff_flash()
-	player.recoil(0.7 + 0.5 * c)
-	main.kick(0.22 + 0.14 * c, 0.16)
-	print("[kunai_marca] lancou dist=%.1f carga=%.2f" % [dist, c])
+	player.recoil(0.55 + 0.16 * float(n))
+	main.kick(0.16 + 0.05 * float(n), 0.16)
+	print("[kunai_marca] lancou %d kunai(s) dist=%.1f" % [n, base_dist])
 
 
 func _land(f: Dictionary) -> void:
@@ -305,6 +338,9 @@ func _land(f: Dictionary) -> void:
 	var tx := end.x
 	var tz := end.z
 	var gy := Util.height(tx, tz)
+	var total: int = maxi(int(f.get("total", 1)), 1)
+	var s := 1.0 / sqrt(float(total))
+	var soft := -8.0 * clampf(float(total - 1) / float(MAX_MARKS - 1), 0.0, 1.0)
 	# Mantém no máximo MAX_MARKS kunais: com 5 na cena, a marca mais antiga sai.
 	while marks.size() >= MAX_MARKS:
 		_remove_mark(0)
@@ -362,9 +398,9 @@ func _land(f: Dictionary) -> void:
 	fx.burst(Vector3(tx, gy + 0.5, tz), Color(1.0, 0.9, 0.46), 18, 9.0, 0.2, 0.5, 5.0)
 	fx.dust(Vector3(tx, gy + 0.3, tz), 1.1, 8, 0.9, Color(0.7, 0.66, 0.56), 0.9)
 	fx.light_flash(Vector3(tx, gy + 1.0, tz), Color(1.0, 0.9, 0.46), 5.0, 13.0, 0.25)
-	sfx.play("zap", -2.0, 1.15)
-	sfx.play("impact", -5.0, 1.28)
-	main.post_flash(Color(1.0, 0.9, 0.5), 0.08)
-	main.kick(0.16, 0.12)
-	player.add_shake(0.14)
+	sfx.play("zap", -2.0 + soft, 1.15)
+	sfx.play("impact", -5.0 + soft, 1.28)
+	main.post_flash(Color(1.0, 0.9, 0.5), 0.08 * s)
+	main.kick(0.16 * s, 0.12 * s)
+	player.add_shake(0.14 * s)
 	print("[kunai_marca] cravou em (%.1f, %.1f, %.1f) marcas=%d/%d" % [tx, gy, tz, marks.size(), MAX_MARKS])

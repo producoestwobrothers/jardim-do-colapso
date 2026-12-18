@@ -2,13 +2,18 @@ class_name RelampagoBlink
 extends Ability
 ## TELETRANSPORTE: salta instantaneamente até a marca de kunai mais próxima
 ## do ponto mirado pela mira, deixando um rastro de relâmpago, um afterimage
-## e um impacto em área.
+## e um impacto em área. São 5 usos com recarga curta (1 s); depois do 5º
+## uso, uma recarga longa (10 s) restaura os 5 usos.
 
 const ACTIVE_T := 0.42
 const BLAST_R := 4.4
+const MAX_USES := 5
+const SHORT_CD := 1.0
+const LONG_CD := 10.0
 
 var active := false
 var t := 0.0
+var uses_left := MAX_USES
 
 var _ghost: Node3D = null
 var _ghost_parts: Dictionary = {}
@@ -19,7 +24,11 @@ func is_busy() -> bool:
 
 
 func debug_state() -> Dictionary:
-	return {"active": active, "t": t}
+	return {"active": active, "t": t, "uses": uses_left, "cd": cd_left}
+
+
+func status_text() -> String:
+	return "%d/%d" % [uses_left, MAX_USES]
 
 
 func press() -> void:
@@ -31,9 +40,11 @@ func press() -> void:
 		main.hud.banner("SEM MARCA", "Lance kunais primeiro (slot 2)", Color(0.74, 0.84, 1.0))
 		sfx.play("blast", -14.0, 1.6)
 		return
-	start_cooldown()
+	# 5 usos: recarga curta entre eles; o 5º dispara a recarga longa.
+	uses_left = maxi(uses_left - 1, 0)
+	cd_left = LONG_CD if uses_left <= 0 else SHORT_CD
 	# A mira escolhe o destino: a marca mais próxima do ponto que a câmera aponta.
-	var aim := player.aim_point(94.0)
+	var aim := player.aim_point(150.0)
 	var mpos: Vector3 = k.consume_nearest_mark(aim)
 	var tx := clampf(mpos.x, -94.0, 94.0)
 	var tz := clampf(mpos.z, -94.0, 94.0)
@@ -88,6 +99,8 @@ func press() -> void:
 
 
 func _tick(_delta: float, dt_r: float) -> void:
+	if uses_left <= 0 and cd_left <= 0.0:
+		uses_left = MAX_USES
 	if not active:
 		return
 	t += dt_r

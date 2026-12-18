@@ -167,6 +167,20 @@ func charging_ratio() -> float:
 	return 0.0
 
 
+func charging_text() -> String:
+	var i := charging_slot()
+	if i >= 0:
+		return _abilities[i].charge_text()
+	return ""
+
+
+func status_text_of(id: String) -> String:
+	for a in _abilities:
+		if a.id == id:
+			return a.status_text()
+	return ""
+
+
 # ------------------------------------------------------------------ input
 
 func press_slot(i: int) -> void:
