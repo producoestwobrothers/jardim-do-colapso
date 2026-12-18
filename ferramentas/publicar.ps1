@@ -60,10 +60,18 @@ try {
         throw "Release $tag ja existe no GitHub. Nao reutilize versao/tag; gere a proxima versao."
     }
 
-    & git -C $Root push -u origin $branch
-    if ($LASTEXITCODE -ne 0) { throw "git push do branch $branch falhou." }
-    & git -C $Root push origin $tag
-    if ($LASTEXITCODE -ne 0) { throw "git push da tag $tag falhou." }
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    & git -C $Root push -u origin $branch 2>&1 | ForEach-Object { Write-Output "[publicar] git: $_" }
+    $pushBranchRc = $LASTEXITCODE
+    $pushTagRc = -1
+    if ($pushBranchRc -eq 0) {
+        & git -C $Root push origin $tag 2>&1 | ForEach-Object { Write-Output "[publicar] git: $_" }
+        $pushTagRc = $LASTEXITCODE
+    }
+    $ErrorActionPreference = $oldEap
+    if ($pushBranchRc -ne 0) { throw "git push do branch $branch falhou (exit=$pushBranchRc)." }
+    if ($pushTagRc -ne 0) { throw "git push da tag $tag falhou (exit=$pushTagRc)." }
 
     $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
     $zipMB = [math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 1)
