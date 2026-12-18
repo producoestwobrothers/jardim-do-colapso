@@ -1,0 +1,13 @@
+# Engine local e caches (nao versionar)
+tools/
+.godot/
+
+# Builds, zips e estado local de versoes
+versoes/
+
+# Capturas da demo (regeneraveis com -- --demo)
+capturas/
+
+# Temporarios / logs
+*.tmp
+*.log
