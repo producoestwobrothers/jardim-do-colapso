@@ -170,7 +170,7 @@ func _build_help() -> void:
 	panel.offset_left = 22
 	panel.offset_right = 22 + 580
 	panel.offset_top = 22
-	panel.offset_bottom = 22 + 224
+	panel.offset_bottom = 22 + 248
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.035, 0.095, 0.66)
 	sb.border_color = Color(1, 1, 1, 0.12)
@@ -209,7 +209,8 @@ func _refresh_help() -> void:
 	hero.add_theme_constant_override("outline_size", 5)
 	help_vb.add_child(hero)
 	var lines: Array = []
-	lines.append("WASD mover  ·  Mouse câmera  ·  Espaço pulo duplo  ·  Shift impulso")
+	lines.append("WASD mover  ·  Mouse câmera  ·  V pulo duplo  ·  Espaço dash")
+	lines.append("Shift voa (sobe)  ·  Ctrl desce  ·  R restaurar mundo")
 	var sl: Array = _kit.get("slots", [])
 	if sl.size() >= 5:
 		var n0 := _short_slot(String(sl[0].name))
@@ -218,7 +219,7 @@ func _refresh_help() -> void:
 		var n3 := _short_slot(String(sl[3].name))
 		var n4 := _short_slot(String(sl[4].name))
 		lines.append("1  %s   ·   2  %s   ·   3  %s" % [n0, n1, n2])
-		lines.append("4  %s   ·   5  %s   ·   R  restaurar mundo" % [n3, n4])
+		lines.append("4  %s   ·   5  %s" % [n3, n4])
 	lines.append("Botão esquerdo  ataque básico  ·  Segure botão direito  mirar em 1ª pessoa")
 	lines.append("Esc  solta o mouse (clique para capturar de novo)")
 	for ln in lines:

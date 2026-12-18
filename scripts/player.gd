@@ -15,6 +15,10 @@ const BASE_FOV := 74.0
 const AIM_FOV_ZOOM := 7.0
 const CAM_DIST := 5.4
 const SENS := 0.0021
+const FLY_UP_SPEED := 8.4
+const FLY_DOWN_SPEED := 9.4
+const FLY_ACCEL := 46.0
+const FLY_CEIL := 85.0
 const ORB_BASE := Color(0.45, 0.85, 1.0)
 const ORB_CHARGE := Color(0.95, 0.42, 1.0)
 
@@ -50,6 +54,7 @@ var _bob := 0.0
 var aiming := false
 var aim_blend := 0.0
 var _capture_ignore := false
+var flying := false
 
 # câmera cinematográfica
 var cinematic_active := false
@@ -223,7 +228,22 @@ func _physics_process(delta: float) -> void:
 	var on_floor := is_on_floor()
 	if on_floor:
 		jumps_used = 0
-	if not locked and captured and Input.is_action_just_pressed("jump"):
+	# voo (V3): Shift decola/sobe, Ctrl desce, soltar paira; encostar no chao pousa
+	var can_fly: bool = not locked and captured and not main.demo_mode
+	var fly_up: bool = can_fly and Input.is_action_pressed("fly_up") and dash_t <= 0.0
+	var fly_down: bool = can_fly and Input.is_action_pressed("fly_down")
+	if not can_fly:
+		flying = false
+	elif fly_up:
+		if not flying:
+			flying = true
+			if main.sfx != null:
+				main.sfx.play("dash", -10.0, randf_range(1.22, 1.38))
+			if main.fx != null:
+				main.fx.burst(global_position + Vector3(0, 0.25, 0), Color(0.72, 0.66, 1.0), 10, 3.2, 0.2, 0.4, 0.3)
+	if flying and on_floor and not fly_up:
+		flying = false
+	if not locked and captured and not flying and Input.is_action_just_pressed("jump"):
 		if on_floor or jumps_used < 2:
 			velocity.y = JUMP_V
 			jumps_used += 1
@@ -244,9 +264,15 @@ func _physics_process(delta: float) -> void:
 		var acc := ACCEL if on_floor else AIR_ACCEL
 		velocity.x = move_toward(velocity.x, target.x, acc * delta)
 		velocity.z = move_toward(velocity.z, target.z, acc * delta)
-		velocity.y -= GRAV * delta
-		if on_floor and velocity.y < 0.0:
-			velocity.y = -0.5
+		if flying:
+			var vy_target := FLY_UP_SPEED if fly_up else (-FLY_DOWN_SPEED if fly_down else 0.0)
+			velocity.y = move_toward(velocity.y, vy_target, FLY_ACCEL * delta)
+			if global_position.y >= FLY_CEIL and velocity.y > 0.0:
+				velocity.y = 0.0
+		else:
+			velocity.y -= GRAV * delta
+			if on_floor and velocity.y < 0.0:
+				velocity.y = -0.5
 
 	move_and_slide()
 
@@ -443,7 +469,7 @@ func _process(delta: float) -> void:
 	staff_raise = lerpf(staff_raise, _target_staff_raise, 1.0 - exp(-delta * 11.0))
 	staff_pivot.rotation.x = 0.15 - staff_raise * 1.15
 	left_arm.rotation.x = 0.15 + staff_raise * 1.15
-	var cape_target := 0.14 + clampf(speed2d / 12.0, 0.0, 1.0) * 0.8 + sin(Time.get_ticks_msec() * 0.004) * 0.04 + (0.25 if dash_t > 0.0 else 0.0)
+	var cape_target := 0.14 + clampf(speed2d / 12.0, 0.0, 1.0) * 0.8 + sin(Time.get_ticks_msec() * 0.004) * 0.04 + (0.25 if dash_t > 0.0 else 0.0) + (0.2 if flying else 0.0)
 	cape.rotation.x = lerpf(cape.rotation.x, cape_target, 1.0 - exp(-delta * 9.0))
 
 	# câmera (3ª pessoa ↔ 1ª pessoa na mira)

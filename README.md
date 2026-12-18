@@ -37,8 +37,10 @@ Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de 
 | --- | --- |
 | `W A S D` | Mover |
 | Mouse | Câmera |
-| `Espaço` | Pulo duplo |
-| `Shift` | Dash / impulso |
+| `V` | Pulo duplo |
+| `Espaço` | Dash / impulso |
+| `Shift` (segurar) | Voar: decola e sobe; soltar paira no ar |
+| `Ctrl` (segurar) | Descer voando (ao encostar no chão, pousa) |
 | `1`–`5` | Técnicas do personagem atual (slots 1 a 5) |
 | Botão esquerdo | Ataque básico do personagem (segure para repetir; cada um tem o seu) |
 | Botão direito (segurar) | Mirar em 1ª pessoa; solte para voltar à 3ª pessoa |
@@ -53,6 +55,13 @@ Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de 
   - **Corvo — Pena Sombria:** projétil carmesim/negro mais rápido, com penas e revoada curta no impacto (~1,7 m).
   - **Relâmpago — Faísca:** raio instantâneo no ponto mirado (até 40 m), o mais rápido dos três (~1,6 m).
 - **Botão direito (segurar)** — mira em 1ª pessoa: a câmera passa para os olhos do mago com a mira no centro, leve zoom e limite maior de olhar para cima/baixo; ataque básico e técnicas miram por ela. Ao soltar, a câmera volta suavemente para a 3ª pessoa.
+
+## Voo
+
+- Segure `Shift` para decolar e subir (funciona do chão ou no ar); ao soltar, o mago **paira** na altura em que parou.
+- Segure `Ctrl` para descer; ao encostar no chão o voo termina e a movimentação normal volta.
+- O **dash** passou para `Espaço` e o **pulo duplo** para `V`. Ataque básico, mira em 1ª pessoa e as 5 técnicas continuam funcionando voando.
+- Há um teto de altura (~85 m) para não sair do cenário.
 
 ## Poderes e tempos
 
@@ -136,7 +145,7 @@ scripts/
   world.gd              cenário procedural, colisores, relevo, ponte, crateras (class_name World)
   characters.gd         catálogo dos 3 personagens: nome, tema, paleta e os 5 slots de cada kit
   mage_model.gd         construtor do mago procedural reutilizado pelo player, clones e avatar
-  player.gd             mago CharacterBody3D, câmera SpringArm 3ª/1ª pessoa (mira), câmera cinematográfica, aim_point, paleta e blink
+  player.gd             mago CharacterBody3D, voo (Shift/Ctrl), pulo duplo (V), dash (Espaço), câmera SpringArm 3ª/1ª pessoa (mira), câmera cinematográfica, aim_point, paleta e blink
   powers.gd             maestro dos kits: cria as 5 habilidades e o ataque básico do personagem, input, cooldowns, troca com Tab
   basic_attack.gd       ataque básico do botão esquerdo (orbe do Vazio, pena do Corvo, faísca do Relâmpago)
   abilities/            uma skill por arquivo (classe base Ability + 5 do Vazio, 5 do Corvo, 5 do Relâmpago)
