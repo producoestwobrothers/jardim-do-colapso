@@ -73,7 +73,8 @@ Write-Output "[build] checagem headless OK (exit=$parseExit)"
 # 2) Demos automaticas por kit (processos separados; estado final limpo)
 $demoCases = @(
     @{ Kit = 'vazio'; Arg = '--demo'; Esperado = 32 },
-    @{ Kit = 'corvo'; Arg = '--demo=corvo'; Esperado = 20 }
+    @{ Kit = 'corvo'; Arg = '--demo=corvo'; Esperado = 20 },
+    @{ Kit = 'relampago'; Arg = '--demo=relampago'; Esperado = 18 }
 )
 $demoInfo = 'pulada (-PularDemo)'
 if (-not $PularDemo) {

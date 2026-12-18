@@ -4,7 +4,7 @@ extends RefCounted
 ## O Vazio preserva exatamente os 5 poderes originais; Corvo e Relampago sao
 ## inspirados em illusionista de corvos e ninja relampago, com nomes proprios.
 
-const ORDER := ["vazio", "corvo"]
+const ORDER := ["vazio", "corvo", "relampago"]
 
 const CATALOG := {
 	"vazio": {
@@ -69,6 +69,38 @@ const CATALOG := {
 			{"id": "genjutsu", "name": "GENJUTSU DOS CORVOS", "hint": "Marca e revoada", "color": Color(0.88, 0.24, 0.38), "cd": 8.0, "mode": "press"},
 			{"id": "black_flame", "name": "CHAMA NEGRA", "hint": "Fogo que não apaga", "color": Color(0.8, 0.14, 0.24), "cd": 7.0, "mode": "press"},
 			{"id": "clones", "name": "CLONES DE CORVOS", "hint": "3 clones espectrais", "color": Color(0.76, 0.36, 0.74), "cd": 6.0, "mode": "press"},
+		],
+	},
+	"relampago": {
+		"id": "relampago",
+		"name": "Relâmpago",
+		"short": "RELÂMPAGO",
+		"theme": "Cortes instantâneos, kunai marcado e teletransporte",
+		"palette": {
+			"robe": Color(0.11, 0.15, 0.34),
+			"robe_dark": Color(0.06, 0.08, 0.2),
+			"robe_accent": Color(0.58, 0.4, 0.09),
+			"accent_glow": Color(0.92, 0.68, 0.14),
+			"trim": Color(1.0, 0.84, 0.26),
+			"trim_energy": 2.4,
+			"skin": Color(0.93, 0.78, 0.64),
+			"dark": Color(0.045, 0.045, 0.075),
+			"gold": Color(1.0, 0.82, 0.28),
+			"gold_energy": 0.55,
+			"wood": Color(0.16, 0.12, 0.1),
+			"eye": Color(1.0, 0.9, 0.36),
+			"eye_energy": 4.4,
+			"orb_base": Color(1.0, 0.85, 0.3),
+			"orb_charge": Color(1.0, 0.97, 0.72),
+			"aura": Color(1.0, 0.86, 0.3),
+			"charge_ui": Color(1.0, 0.9, 0.42),
+		},
+		"slots": [
+			{"id": "whirl", "name": "REDEMOINHO RELÂMPAGO", "hint": "4 golpes + trovão", "color": Color(1.0, 0.86, 0.3), "cd": 15.0, "mode": "press"},
+			{"id": "kunai", "name": "KUNAI DA MARCA", "hint": "Segure p/ distância", "color": Color(0.74, 0.84, 1.0), "cd": 2.0, "mode": "hold"},
+			{"id": "blink", "name": "TELETRANSPORTE", "hint": "Até a marca", "color": Color(0.58, 0.9, 1.0), "cd": 3.0, "mode": "press"},
+			{"id": "blade", "name": "LÂMINA RELÂMPAGO", "hint": "Corte em linha", "color": Color(1.0, 0.95, 0.5), "cd": 4.5, "mode": "press"},
+			{"id": "clones_l", "name": "CLONES RELÂMPAGO", "hint": "3 cortes em sequência", "color": Color(0.86, 0.9, 1.0), "cd": 8.0, "mode": "press"},
 		],
 	},
 }

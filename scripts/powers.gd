@@ -18,6 +18,13 @@ const KIT_SCRIPTS := {
 		"res://scripts/abilities/corvo_black_flame.gd",
 		"res://scripts/abilities/corvo_clones.gd",
 	],
+	"relampago": [
+		"res://scripts/abilities/relampago_whirl.gd",
+		"res://scripts/abilities/relampago_kunai.gd",
+		"res://scripts/abilities/relampago_blink.gd",
+		"res://scripts/abilities/relampago_blade.gd",
+		"res://scripts/abilities/relampago_clones.gd",
+	],
 }
 
 var main: Node3D

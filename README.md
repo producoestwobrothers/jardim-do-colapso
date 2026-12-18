@@ -1,8 +1,10 @@
 # Jardim do Colapso
 
-Fatia jogável em **Godot 4.8** (Forward+) de um mago em terceira pessoa num jardim/vila estilizado,
-com câmera cinematográfica e cinco poderes colossais que destroem o cenário de verdade
-(154 estruturas destrutíveis: casas, torre, moinho, ruínas, flores gigantes, árvores e rochas).
+Fatia jogável em **Godot 4.8** (Forward+) em terceira pessoa num jardim/vila estilizado, com câmera
+cinematográfica e **três personagens**, cada um com 5 técnicas: o **Mago do Vazio** (o kit original),
+o **Corvo** (corvos, chama negra e avatar colossal) e o **Relâmpago** (kunai marcado, teletransporte e
+cortes de relâmpago). Tudo destrói o cenário de verdade em 154 estruturas destrutíveis (casas, torre,
+moinho, ruínas, flores gigantes, árvores e rochas).
 
 Projeto 100% procedural: sem assets externos, sem editor. Tudo é gerado por código (GDScript + shaders)
 na inicialização.
@@ -37,25 +39,47 @@ Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de 
 | Mouse | Câmera |
 | `Espaço` | Pulo duplo |
 | `Shift` | Dash / impulso |
-| `1` | **Vazio** (ultimate): domínio de colapso que suga e despedaça a vila |
-| `2` ou botão esquerdo | **Colapso Púrpura**: segure para carregar, solte para lançar o orbe |
-| `3` ou botão direito | **Atração**: orbe que puxa tudo para o centro e implode |
-| `4` | **Repulsão**: onda de choque que arranca o que está em volta |
-| `5` | **Meteoro**: rocha colossal cai do céu no ponto mirado |
+| `1`–`5` | Técnicas do personagem atual (slots 1 a 5) |
+| Botão esquerdo | Slot 2 (segure para carregar nos kits com carga) |
+| Botão direito | Slot 3 |
+| `Tab` | Troca de personagem: Vazio → Corvo → Relâmpago |
 | `R` | Restaurar o mundo (reconstrói tudo) |
 | `Esc` | Soltar o mouse |
 
 ## Poderes e tempos
 
-| Poder | Recarga | Comportamento |
-| --- | --- | --- |
-| Vazio (ultimate) | 15 s | Câmera cinematográfica em órbita, letterbox, câmera lenta; domo de energia com núcleo negro, anéis de acreção e ondas que rasgam estruturas em até 20,5 m; colapso final com cratera, fireball, choque e debris. |
-| Colapso Púrpura | 2,6 s | Carga de 1,45 s; o orbe atravessa o cenário e explode ao atingir o alvo (ou o chão), destruindo estruturas num raio de até ~14 m no carregamento máximo. |
-| Atração | 7 s | Orbe viaja até o ponto mirado, abre uma zona de sucção de 1,65 s que arranca e puxa estruturas, depois implode e colapsa. |
-| Repulsão | 5 s | Onda de choque em cone/raio de 13,5 m à frente do mago, arrancando pilares, casas, árvores e flores. |
-| Meteoro | 10 s | Rocha em chamas cai em 1,35 s sobre o ponto mirado; impacto com fireball, onda de choque, cratera, hitstop e tremor. |
+Cada personagem tem 5 técnicas com recargas próprias; as barras de baixo mostram os espaços do kit atual.
 
-As barras de baixo mostram os cinco espaços, o estado (pronto / carregando / recarga) e o tempo restante.
+**Mago do Vazio** (kit original, preservado)
+
+| Tecla | Poder | Recarga | Comportamento |
+| --- | --- | --- | --- |
+| `1` | Vazio (ultimate) | 15 s | Câmera cinematográfica em órbita, letterbox, câmera lenta; domo de energia com núcleo negro, anéis de acreção e ondas que rasgam estruturas em até 20,5 m; colapso final com cratera, fireball, choque e debris. |
+| `2` / botão esquerdo | Colapso Púrpura | 2,6 s | Segure para carregar (1,45 s) e solte: o orbe atravessa o cenário e explode ao atingir o alvo (ou o chão), destruindo estruturas num raio de até ~14 m no carregamento máximo. |
+| `3` / botão direito | Atração | 7 s | Orbe viaja até o ponto mirado, abre uma zona de sucção de 1,65 s que arranca e puxa estruturas, depois implode e colapsa. |
+| `4` | Repulsão | 5 s | Onda de choque em cone/raio de 13,5 m à frente do mago, arrancando pilares, casas, árvores e flores. |
+| `5` | Meteoro | 10 s | Rocha em chamas cai em 1,35 s sobre o ponto mirado; impacto com fireball, onda de choque, cratera, hitstop e tremor. |
+
+**Corvo** (inspirado em illusionista de corvos; paleta carmesim/preta)
+
+| Tecla | Poder | Recarga | Comportamento |
+| --- | --- | --- | --- |
+| `1` | Avatar Colossal | 16 s | Constructo gigante espectral ergue-se sobre o alvo, desce a lâmina colossal em câmera lenta (0,24x) e explode numa cratera de ~14 m, destruindo num raio de ~17 m. |
+| `2` / botão esquerdo | Bola de Fogo | 3 s | Segure (até 1,1 s) para carregar e solte: projétil flamejante com rastro; impacto com explosão, cratera e destruição em área de até ~8,7 m. |
+| `3` / botão direito | Genjutsu dos Corvos | 8 s | Marca o alvo com anel e revoada de corvos em espiral; o rasgo central destrói estruturas num raio de ~9 m. |
+| `4` | Chama Negra | 7 s | Abre uma zona de fogo que pulsa 8 vezes em ~3,4 s, incendiando e derrubando o que estiver em volta (raio de 6,5 m). |
+| `5` | Clones de Corvos | 6 s | Três clones espectrais avançam em leque e explodem em penas e corvos, cada um numa cratera de 4,6 m. |
+
+**Relâmpago** (inspirado em ninja veloz; paleta azul/dourada)
+
+| Tecla | Poder | Recarga | Comportamento |
+| --- | --- | --- | --- |
+| `1` | Redemoinho Relâmpago | 15 s | Câmera cinematográfica com slowmo: 4 cortes relâmpago em sequência em volta do alvo, com afterimages, e trovão central que abre cratera de ~10 m e destrói num raio de ~11 m. |
+| `2` / botão esquerdo | Kunai da Marca | 2 s | Segure para escolher a distância (10–46 m) e solte: o kunai crava no chão e deixa uma marca de relâmpago por 16 s. |
+| `3` / botão direito | Teletransporte | 3 s | Salta instantaneamente até a marca do kunai, com rastro de relâmpago, afterimage e impacto em raio de 4,4 m (sem marca, avisa e não gasta carga). |
+| `4` | Lâmina Relâmpago | 4,5 s | Corte instantâneo em linha (até 27 m) na direção da mira, rasgando o chão em crateras e destruindo num corredor de 3,4 m para cada lado. |
+| `5` | Clones Relâmpago | 8 s | Três clones espectrais atravessam o alvo em sequência, cada um com um corte em linha que rasga o chão e destrói em área. |
+
 O contador no canto superior direito mostra o percentual de destruição e as estruturas vivas (`N de 154`).
 
 ## O que tem no mundo
@@ -67,20 +91,32 @@ O contador no canto superior direito mostra o percentual de destruição e as es
 - Destruição real: cada estrutura vira escombros físicos (shards), deixa cratera e levanta poeira;
   o Vazio ainda arranca e absorve os destroços.
 
-## Demo automática (as capturas em `capturas\`)
+## Demos automáticas (capturas em `capturas\`)
 
-O jogo tem um modo demonstração que encena e fotografa os cinco poderes em 32 quadros (1600×900):
+O jogo tem um modo demonstração por personagem, com espera por estado (distância do orbe, tempo do
+domínio, queda do meteoro etc.) para a captura sair sempre no momento certo:
+
+| Comando (`... --`) | Personagem | Capturas |
+| --- | --- | --- |
+| `--demo` | Mago do Vazio (roteiro original) | 32 |
+| `--demo=corvo` | Corvo | 20 |
+| `--demo=relampago` | Relâmpago | 18 |
 
 ```powershell
 tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo
+tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo=corvo
+tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo=relampago
 ```
 
 As imagens vão para `capturas\` (ou para a pasta definida em `JARDIM_SHOTS`). O roteiro está em
-`scripts/demo.gd`; os disparos usam espera por estado (distância do orbe, tempo do domínio, queda do
-meteoro etc.), não por relógio, para a captura sair sempre no momento certo.
+`scripts/demo.gd`; a linha final `[demo] fim:` informa estruturas vivas, FPS, `timescale`, `cinematic`,
+`locked` e shards (nos kits Corvo e Relâmpago traz também `heroi=<kit>`; o Vazio preserva a linha original).
 
-Sequência: chegada → Colapso Púrpura nas Ruínas A → Vazio na vila → Meteoro na torre/casas a leste →
-Atração no jardim → Repulsão nas Ruínas B → vista final da ponte.
+Sequência do Vazio: chegada → Colapso Púrpura nas Ruínas Oeste → Vazio na vila → Meteoro na torre/casas
+a leste → Atração no jardim → Repulsão nas Ruínas Leste → vista final da ponte.
+Corvo: genjutsu na vila → chama negra a leste → clones no jardim → bola de fogo nas Ruínas Oeste →
+avatar colossal nas Ruínas Leste → vista final. Relâmpago: kunai + teletransporte na vila → lâmina nas
+Ruínas Oeste → clones no jardim → redemoinho nas Ruínas Leste → vistas finais.
 
 ## Estrutura
 
@@ -90,17 +126,20 @@ main.tscn               cena única: raiz + main.gd
 scripts/
   main.gd               orquestrador: ambiente/céu/glow/SSAO/neblina/ACES, shards, crateras, slowmo, hitstop, flash, shake
   world.gd              cenário procedural, colisores, relevo, ponte, crateras (class_name World)
-  player.gd             mago CharacterBody3D, câmera SpringArm, câmera cinematográfica, aim_point
-  powers.gd             os 5 poderes, carga, domínio do Vazio, projéteis, impactos
-  fx.gd                 fábrica de efeitos: explosões, fireballs, ondas, partículas, rastros, luzes
+  characters.gd         catálogo dos 3 personagens: nome, tema, paleta e os 5 slots de cada kit
+  mage_model.gd         construtor do mago procedural reutilizado pelo player, clones e avatar
+  player.gd             mago CharacterBody3D, câmera SpringArm, câmera cinematográfica, aim_point, paleta e blink
+  powers.gd             maestro dos kits: cria as 5 habilidades do personagem atual, input, cooldowns, troca com Tab
+  abilities/            uma skill por arquivo (classe base Ability + 5 do Vazio, 5 do Corvo, 5 do Relâmpago)
+  fx.gd                 fábrica de efeitos: explosões, fireballs, ondas, partículas, penas/corvos, relâmpagos, rastros
   post_fx.gd            pós-processamento: aberração, blur radial, distorção, flash, grain, vinheta, shock
-  hud.gd                painel de ajuda, slots de poder, banner do poder, contador, letterbox
+  hud.gd                painel de ajuda dinâmico, slots do kit, banner do poder, contador, letterbox
   destructible.gd       estrutura destrutível (shards, som, integridade)
   audio.gd              sons procedurais (síntese na hora, sem arquivos)
   util.gd               utilidades (altura do terreno, meshes, materiais)
-  demo.gd               modo demonstração/captura
+  demo.gd               modo demonstração/captura (roteiros Vazio, Corvo e Relâmpago)
 shaders/                energy, void_dome, post, terrain, water, rock, ring, flag, aura
-capturas/               32 PNGs da última demo
+capturas/               PNGs da última demo
 tools/                  Godot 4.8 stable (win64)
 ```
 
