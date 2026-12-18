@@ -369,8 +369,8 @@ func _run_corvo() -> void:
 
 # ------------------------------------------------------------------ roteiro Relampago (18 capturas)
 
-func _kunai_has_mark() -> bool:
-	return bool(powers.ability_debug(1).get("mark", false))
+func _kunai_marks() -> int:
+	return int(powers.ability_debug(1).get("marks", 0))
 
 
 func _run_relampago() -> void:
@@ -378,9 +378,11 @@ func _run_relampago() -> void:
 	await _wait(2.8)
 	await _shot("01_relampago_chegada")
 
-	# ---------------------------------------------------------------- Kunai da Marca - vila (casa do centro)
-	player.teleport(Vector3(-0.5, Util.height(-0.5, -27.5) + 0.2, -27.5), 0.0, -0.05)
+	# ---------------------------------------------------------------- Kunai da Marca (5 marcas) - vila
+	var base := Vector3(-0.5, Util.height(-0.5, -27.5) + 0.2, -27.5)
+	player.teleport(base, 0.0, -0.05)
 	await _wait(0.85)
+	# 1o kunai: carga completa (ate 46 m), com as capturas de carregamento e voo
 	powers.press_slot(1)
 	await _wait(0.72)
 	await _shot("02_kunai_carregando")
@@ -388,12 +390,33 @@ func _run_relampago() -> void:
 	powers.release_slot(1)
 	await _wait_until(func() -> bool: return _orb_far(1, 7.0), 2.5)
 	await _shot("03_kunai_voo")
-	await _wait_until(func() -> bool: return _kunai_has_mark(), 3.0)
-	await _wait(0.14)
+	await _wait_until(func() -> bool: return _kunai_marks() >= 1, 3.0)
+	# mais 4 kunais em leque, curtos, para fechar 5 marcas simultaneas
+	for ang in [-0.5, 0.5, -0.95, 0.95]:
+		player.teleport(base, float(ang), -0.05)
+		await _wait_until(func() -> bool: return float(powers.cooldown_of("kunai")) <= 0.05, 3.0)
+		await _wait(0.18)
+		var antes := _kunai_marks()
+		powers.press_slot(1)
+		await _wait(0.2)
+		powers.release_slot(1)
+		await _wait_until(func() -> bool: return _kunai_marks() >= antes + 1, 3.0)
+		await _wait(0.06)
+	print("[demo] kunai: marcas=%d/5" % _kunai_marks())
+	player.teleport(base, 0.0, -0.07)
+	await _wait(0.4)
 	await _shot("04_kunai_marca")
-	await _wait(0.5)
+	await _wait(0.2)
 
-	# ---------------------------------------------------------------- Teletransporte ate a marca
+	# ---------------------------------------------------------------- Teletransporte ate a marca mais proxima da mira
+	# Mira na marca 2 (a de -0.5 rad, nao a ultima lancada): o blink deve escolher a mais proxima do ponto mirado.
+	var mps: Array = powers.ability(1).mark_positions()
+	var alvo: Vector3 = mps[1] if mps.size() > 1 else player.global_position
+	var pivo := player.global_position + Vector3(0.0, 1.72, 0.0)
+	var d_alvo := alvo - pivo
+	player.teleport(base, atan2(-d_alvo.x, -d_alvo.z), atan2(d_alvo.y, Vector2(d_alvo.x, d_alvo.z).length()))
+	await _wait(0.45)
+	print("[demo] kunai mira na marca[1] em (%.1f, %.1f, %.1f)" % [alvo.x, alvo.y, alvo.z])
 	powers.press_slot(2)
 	await _wait(0.07)
 	await _shot("05_blink_chegada")

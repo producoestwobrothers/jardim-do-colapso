@@ -97,8 +97,8 @@ const CATALOG := {
 		},
 		"slots": [
 			{"id": "whirl", "name": "REDEMOINHO RELÂMPAGO", "hint": "4 golpes + trovão", "color": Color(1.0, 0.86, 0.3), "cd": 15.0, "mode": "press"},
-			{"id": "kunai", "name": "KUNAI DA MARCA", "hint": "Segure p/ distância", "color": Color(0.74, 0.84, 1.0), "cd": 2.0, "mode": "hold"},
-			{"id": "blink", "name": "TELETRANSPORTE", "hint": "Até a marca", "color": Color(0.58, 0.9, 1.0), "cd": 3.0, "mode": "press"},
+			{"id": "kunai", "name": "KUNAI DA MARCA", "hint": "Segure · até 5 marcas", "color": Color(0.74, 0.84, 1.0), "cd": 2.0, "mode": "hold"},
+			{"id": "blink", "name": "TELETRANSPORTE", "hint": "Marca mais próxima", "color": Color(0.58, 0.9, 1.0), "cd": 3.0, "mode": "press"},
 			{"id": "blade", "name": "LÂMINA RELÂMPAGO", "hint": "Corte em linha", "color": Color(1.0, 0.95, 0.5), "cd": 4.5, "mode": "press"},
 			{"id": "clones_l", "name": "CLONES RELÂMPAGO", "hint": "3 cortes em sequência", "color": Color(0.86, 0.9, 1.0), "cd": 8.0, "mode": "press"},
 		],

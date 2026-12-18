@@ -1,7 +1,8 @@
 class_name RelampagoBlink
 extends Ability
-## TELETRANSPORTE: salta instantaneamente até a marca deixada pelo kunai,
-## deixando um rastro de relâmpago, um afterimage e um impacto em área.
+## TELETRANSPORTE: salta instantaneamente até a marca de kunai mais próxima
+## do ponto mirado pela mira, deixando um rastro de relâmpago, um afterimage
+## e um impacto em área.
 
 const ACTIVE_T := 0.42
 const BLAST_R := 4.4
@@ -27,11 +28,13 @@ func press() -> void:
 	var k = powers.ability(1)
 	if k == null or not k.has_method("has_mark") or not k.has_mark():
 		cd_left = 0.5
-		main.hud.banner("SEM MARCA", "Lance a kunai primeiro (slot 2)", Color(0.74, 0.84, 1.0))
+		main.hud.banner("SEM MARCA", "Lance kunais primeiro (slot 2)", Color(0.74, 0.84, 1.0))
 		sfx.play("blast", -14.0, 1.6)
 		return
 	start_cooldown()
-	var mpos: Vector3 = k.consume_mark()
+	# A mira escolhe o destino: a marca mais próxima do ponto que a câmera aponta.
+	var aim := player.aim_point(94.0)
+	var mpos: Vector3 = k.consume_nearest_mark(aim)
 	var tx := clampf(mpos.x, -94.0, 94.0)
 	var tz := clampf(mpos.z, -94.0, 94.0)
 	var gy := Util.height(tx, tz)
@@ -71,7 +74,7 @@ func press() -> void:
 	main.add_crater(tx, tz, 2.7, 1.15)
 	var nd: int = main.destroy_in_sphere(dest_c, BLAST_R, 22.0, 0.8, Vector3.ZERO, 1.3)
 	main.blast_shards(dest_c, 7.0, 18.0, 0.6, Vector3.ZERO)
-	print("[teletransporte] de %s para %s destruiu %d" % [str(from.snappedf(0.1)), str(dest.snappedf(0.1)), nd])
+	print("[teletransporte] de %s para %s (mira %.1f, %.1f; marcas restantes=%d) destruiu %d" % [str(from.snappedf(0.1)), str(dest.snappedf(0.1)), aim.x, aim.z, k.mark_count(), nd])
 
 	sfx.play("dash", -2.0, 1.3)
 	sfx.play("zap", 0.0, 1.1)

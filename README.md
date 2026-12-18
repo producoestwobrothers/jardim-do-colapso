@@ -75,8 +75,8 @@ Cada personagem tem 5 técnicas com recargas próprias; as barras de baixo mostr
 | Tecla | Poder | Recarga | Comportamento |
 | --- | --- | --- | --- |
 | `1` | Redemoinho Relâmpago | 15 s | Câmera cinematográfica com slowmo: 4 cortes relâmpago em sequência em volta do alvo, com afterimages, e trovão central que abre cratera de ~10 m e destrói num raio de ~11 m. |
-| `2` / botão esquerdo | Kunai da Marca | 2 s | Segure para escolher a distância (10–46 m) e solte: o kunai crava no chão e deixa uma marca de relâmpago por 16 s. |
-| `3` / botão direito | Teletransporte | 3 s | Salta instantaneamente até a marca do kunai, com rastro de relâmpago, afterimage e impacto em raio de 4,4 m (sem marca, avisa e não gasta carga). |
+| `2` / botão esquerdo | Kunai da Marca | 2 s | Segure para escolher a distância (10–46 m) e solte: o kunai crava no chão e deixa uma marca de relâmpago por 16 s (dá para manter 5 kunai cravados ao mesmo tempo; o 6º substitui o mais antigo). |
+| `3` / botão direito | Teletransporte | 3 s | Salta instantaneamente até a marca de kunai mais próxima do ponto mirado pela mira (a marca usada é consumida), com rastro de relâmpago, afterimage e impacto em raio de 4,4 m (sem marca, avisa e não gasta carga). |
 | `4` | Lâmina Relâmpago | 4,5 s | Corte instantâneo em linha (até 27 m) na direção da mira, rasgando o chão em crateras e destruindo num corredor de 3,4 m para cada lado. |
 | `5` | Clones Relâmpago | 8 s | Três clones espectrais atravessam o alvo em sequência, cada um com um corte em linha que rasga o chão e destrói em área. |
 
@@ -115,8 +115,8 @@ As imagens vão para `capturas\` (ou para a pasta definida em `JARDIM_SHOTS`). O
 Sequência do Vazio: chegada → Colapso Púrpura nas Ruínas Oeste → Vazio na vila → Meteoro na torre/casas
 a leste → Atração no jardim → Repulsão nas Ruínas Leste → vista final da ponte.
 Corvo: genjutsu na vila → chama negra a leste → clones no jardim → bola de fogo nas Ruínas Oeste →
-avatar colossal nas Ruínas Leste → vista final. Relâmpago: kunai + teletransporte na vila → lâmina nas
-Ruínas Oeste → clones no jardim → redemoinho nas Ruínas Leste → vistas finais.
+avatar colossal nas Ruínas Leste → vista final. Relâmpago: 5 kunais + teletransporte para a marca mais
+próxima da mira na vila → lâmina nas Ruínas Oeste → clones no jardim → redemoinho nas Ruínas Leste → vistas finais.
 
 ## Estrutura
 

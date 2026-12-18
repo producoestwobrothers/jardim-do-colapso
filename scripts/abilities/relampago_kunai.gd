@@ -1,8 +1,8 @@
 class_name RelampagoKunai
 extends Ability
 ## KUNAI DA MARCA: segure para escolher a distância e solte para arremessar.
-## O kunai crava no solo e deixa uma marca de relâmpago que o Teletransporte
-## (slot 3) pode alcançar.
+## O kunai crava no solo e deixa uma marca de relâmpago (até 5 ao mesmo tempo)
+## que o Teletransporte (slot 3) pode alcançar.
 
 const CHARGE_TIME := 1.1
 const FLIGHT_MIN := 0.34
@@ -10,11 +10,12 @@ const FLIGHT_MAX := 0.62
 const MARK_LIFE := 16.0
 const MIN_DIST := 10.0
 const MAX_DIST := 46.0
+const MAX_MARKS := 5
 
 var charging := false
 var charge := 0.0
 var orbs: Array = []
-var mark = null
+var marks: Array = []
 
 var _hold_on := false
 var _ring_shader: Shader = preload("res://shaders/ring.gdshader")
@@ -34,29 +35,79 @@ func charge_ratio() -> float:
 
 func debug_state() -> Dictionary:
 	var mt := 0.0
-	if mark != null:
-		mt = float(mark.t)
+	if not marks.is_empty():
+		mt = float(marks[0].t)
 	return {
 		"active": charging or not orbs.is_empty(), "t": mt,
 		"charging": charging, "charge": charge, "orbs": orbs.size(),
-		"mark": mark != null,
+		"mark": not marks.is_empty(), "marks": marks.size(),
 	}
 
 
 func has_mark() -> bool:
-	return mark != null
+	return not marks.is_empty()
+
+
+func mark_count() -> int:
+	return marks.size()
 
 
 func mark_pos() -> Vector3:
-	if mark == null:
+	if marks.is_empty():
 		return Vector3.ZERO
-	return Vector3(float(mark.x), float(mark.y), float(mark.z))
+	return _mark_vec(marks[marks.size() - 1])
 
 
-func consume_mark() -> Vector3:
-	var p := mark_pos()
-	_clear_mark()
+## Posições das marcas cravadas (da mais antiga para a mais nova).
+func mark_positions() -> Array:
+	var out: Array = []
+	for m in marks:
+		out.append(_mark_vec(m))
+	return out
+
+
+## Índice da marca mais próxima de `target` no plano horizontal (-1 se não há).
+func nearest_mark_index(target: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for i in marks.size():
+		var m: Dictionary = marks[i]
+		var dx := float(m.x) - target.x
+		var dz := float(m.z) - target.z
+		var d2 := dx * dx + dz * dz
+		if d2 < best_d:
+			best_d = d2
+			best = i
+	return best
+
+
+## Consome (remove) a marca mais próxima de `target` e devolve a posição dela.
+func consume_nearest_mark(target: Vector3) -> Vector3:
+	var i := nearest_mark_index(target)
+	if i < 0:
+		return Vector3.ZERO
+	var p := _mark_vec(marks[i])
+	_remove_mark(i)
 	return p
+
+
+func _mark_vec(m: Dictionary) -> Vector3:
+	return Vector3(float(m.x), float(m.y), float(m.z))
+
+
+func _remove_mark(i: int) -> void:
+	if i < 0 or i >= marks.size():
+		return
+	var m: Dictionary = marks[i]
+	marks.remove_at(i)
+	var node: Node3D = m.node
+	if is_instance_valid(node):
+		node.queue_free()
+
+
+func _clear_marks() -> void:
+	for i in range(marks.size() - 1, -1, -1):
+		_remove_mark(i)
 
 
 func hold_start() -> void:
@@ -94,7 +145,7 @@ func cancel() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	orbs.clear()
-	_clear_mark()
+	_clear_marks()
 
 
 func _tick(_delta: float, dt_r: float) -> void:
@@ -134,31 +185,32 @@ func _tick(_delta: float, dt_r: float) -> void:
 			orbs.remove_at(i)
 			_land(f)
 
-	# marca viva: anel pulsando, faíscas e luz
-	if mark != null:
-		var m: Dictionary = mark
+	# marcas vivas (até MAX_MARKS): anel pulsando, faíscas e luz
+	for i in range(marks.size() - 1, -1, -1):
+		var m: Dictionary = marks[i]
 		m.t = float(m.t) + dt_r
 		var mt: float = m.t
 		var mnode: Node3D = m.node
 		if mt >= MARK_LIFE or not is_instance_valid(mnode):
-			_clear_mark()
-		else:
-			var ring: MeshInstance3D = m.ring
-			if is_instance_valid(ring):
-				ring.rotate_y(dt_r * 2.9)
-			var mat: ShaderMaterial = m.mat
-			mat.set_shader_parameter("alpha", 0.72 + 0.22 * sin(mt * 7.0))
-			mat.set_shader_parameter("progress", 0.72 + 0.035 * sin(mt * 3.4))
-			var light: OmniLight3D = m.light
-			light.light_energy = 2.6 + 1.0 * sin(mt * 8.0)
-			m.spark_t = float(m.spark_t) - dt_r
-			if float(m.spark_t) <= 0.0:
-				m.spark_t = 0.32
-				var mx: float = m.x
-				var my: float = m.y
-				var mz: float = m.z
-				var ang := rng.randf_range(0.0, TAU)
-				fx.burst(Vector3(mx + cos(ang) * 1.45, my + 0.3, mz + sin(ang) * 1.45), Color(1.0, 0.9, 0.46), 3, 5.5, 0.12, 0.32, -2.0)
+			_remove_mark(i)
+			continue
+		var ring: MeshInstance3D = m.ring
+		if is_instance_valid(ring):
+			ring.rotate_y(dt_r * 2.9)
+		var ph := float(m.phase)
+		var mat: ShaderMaterial = m.mat
+		mat.set_shader_parameter("alpha", 0.72 + 0.22 * sin(mt * 7.0 + ph))
+		mat.set_shader_parameter("progress", 0.72 + 0.035 * sin(mt * 3.4 + ph))
+		var light: OmniLight3D = m.light
+		light.light_energy = 2.6 + 1.0 * sin(mt * 8.0 + ph)
+		m.spark_t = float(m.spark_t) - dt_r
+		if float(m.spark_t) <= 0.0:
+			m.spark_t = 0.32
+			var mx: float = m.x
+			var my: float = m.y
+			var mz: float = m.z
+			var ang := rng.randf_range(0.0, TAU)
+			fx.burst(Vector3(mx + cos(ang) * 1.45, my + 0.3, mz + sin(ang) * 1.45), Color(1.0, 0.9, 0.46), 3, 5.5, 0.12, 0.32, -2.0)
 
 
 func _make_kunai(blade_col: Color) -> Node3D:
@@ -253,7 +305,9 @@ func _land(f: Dictionary) -> void:
 	var tx := end.x
 	var tz := end.z
 	var gy := Util.height(tx, tz)
-	_clear_mark()
+	# Mantém no máximo MAX_MARKS kunais: com 5 na cena, a marca mais antiga sai.
+	while marks.size() >= MAX_MARKS:
+		_remove_mark(0)
 
 	var node := Node3D.new()
 	node.position = Vector3(tx, gy + 0.05, tz)
@@ -295,10 +349,11 @@ func _land(f: Dictionary) -> void:
 	light.position = Vector3(0, 1.2, 0)
 	node.add_child(light)
 
-	mark = {
+	marks.append({
 		"node": node, "t": 0.0, "life": MARK_LIFE, "x": tx, "y": gy, "z": tz,
 		"mat": mat, "ring": ring, "light": light, "spark_t": 0.0,
-	}
+		"phase": float(marks.size()) * 1.3,
+	})
 
 	# impacto da marca
 	main.add_crater(tx, tz, 1.15, 0.34)
@@ -312,13 +367,4 @@ func _land(f: Dictionary) -> void:
 	main.post_flash(Color(1.0, 0.9, 0.5), 0.08)
 	main.kick(0.16, 0.12)
 	player.add_shake(0.14)
-	print("[kunai_marca] cravou em (%.1f, %.1f, %.1f)" % [tx, gy, tz])
-
-
-func _clear_mark() -> void:
-	if mark == null:
-		return
-	var node: Node3D = mark.node
-	if is_instance_valid(node):
-		node.queue_free()
-	mark = null
+	print("[kunai_marca] cravou em (%.1f, %.1f, %.1f) marcas=%d/%d" % [tx, gy, tz, marks.size(), MAX_MARKS])
