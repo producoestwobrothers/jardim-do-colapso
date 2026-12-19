@@ -4,11 +4,11 @@ extends RefCounted
 ## Lógica pura (sem nós): recebe as mãos já processadas (HandFeatures) a cada
 ## quadro e devolve eventos press/release/abort em `events`.
 ##
-##   1  duas mãos abertas juntas à frente do peito, segurar 0,4 s  -> slot 0 (toque)
-##   2  punho fechado (segurar) -> abrir a mão                    -> slot 1 (hold; sumir cancela)
-##   3  pinça (polegar+indicador) ~0,15 s                          -> slot 2 (toque)
-##   4  palma aberta no peito, empurrão para frente               -> slot 3 (toque)
-##   5  palma aberta ao lado da cabeça + arremesso                -> slot 4 (toque)
+##   1  duas mãos abertas lado a lado à frente do peito, segurar 0,4 s -> slot 0 (toque)
+##   2  punho fechado (segurar) -> abrir a mão                          -> slot 1 (hold; sumir cancela)
+##   3  pinça (polegar+indicador) ~0,15 s                               -> slot 2 (toque)
+##   4  palma aberta no peito, empurrão para frente                     -> slot 3 (toque)
+##   5  palma aberta ao lado da cabeça + descer rápido (arremesso)     -> slot 4 (toque)
 ##
 ## "Toque" = press + release imediatos (habilidades mode "press").
 
@@ -35,8 +35,8 @@ const CHEST_Y0 := 0.34
 const CHEST_Y1 := 1.10
 const SIDE_NEAR := 0.62     # múltiplos da largura do rosto
 const SIDE_FAR := 2.80
-const SIDE_UP := 1.15
-const SIDE_DOWN := 0.75
+const SIDE_UP := 1.20
+const SIDE_DOWN := 1.25
 
 # --- tempos e limiares por gesto
 const FIST_ENGAGE := 0.10
@@ -49,11 +49,11 @@ const PUSH_RATE := 1.05         # crescimento relativo da mão por segundo
 const PUSH_TIME := 0.07
 const PUSH_UNLATCH_RATE := 0.40
 const PUSH_UNLATCH_TIME := 0.28
-const THROW_VY := 1.00          # descida clara ao lado da cabeça (alturas/s)
+const THROW_VY := 0.55          # descida clara ao lado da cabeça (alturas/s)
 const THROW_TIME := 0.06
 const THROW_UNLATCH_TIME := 0.25
 const BOTH_HOLD := 0.40
-const BOTH_DIST_K := 1.65
+const BOTH_DIST_K := 2.60        # mãos lado a lado cabem até ~2,6 larguras de palma
 const BOTH_UNLATCH_TIME := 0.18
 const FIRE_LOCK := 0.30         # pausa curta após qualquer disparo/cancelamento
 const GRACE := 0.35
@@ -433,6 +433,12 @@ func _eval_pinch(dt: float) -> void:
 
 func _eval_push(dt: float) -> void:
 	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
+	# Duas mãos abertas lado a lado no peito são o gesto 1: enquanto o par está
+	# formado o empurrão fica suspenso (não rouba o disparo das duas mãos).
+	if _pair_together():
+		for tr in tracks:
+			tr["push_t"] = 0.0
+		return
 	if not _push_latched:
 		for tr in tracks:
 			if bool(tr["open"]) and _in_chest(tr["center"]) and not blocked and float(tr["scale_rate"]) > PUSH_RATE:
@@ -465,6 +471,11 @@ func _eval_push(dt: float) -> void:
 func _eval_throw(dt: float) -> void:
 	var head := _head_info()
 	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
+	# com as duas mãos lado a lado no peito (gesto 1) o arremesso também fica suspenso
+	if _pair_together():
+		for tr in tracks:
+			tr["throw_t"] = 0.0
+		return
 	if not _throw_latched:
 		for tr in tracks:
 			if not bool(tr["open"]):
@@ -487,7 +498,7 @@ func _eval_throw(dt: float) -> void:
 				else:
 					tr["throw_t"] = 0.0
 					if not blocked:
-						_offer(30, 4, "Mão ao lado da cabeça — arremesse!", -1.0)
+						_offer(35, 4, "Palma ao lado da cabeça — desça rápido para arremessar!", -1.0)
 			else:
 				tr["throw_t"] = 0.0
 	else:
@@ -505,13 +516,20 @@ func _eval_throw(dt: float) -> void:
 				_throw_off = 0.0
 
 
+func _both_forming() -> bool:
+	for tr in tracks:
+		if bool(tr["open"]) and _in_chest(tr["center"]):
+			return true
+	return false
+
+
 func _eval_both(dt: float) -> void:
 	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
 	var ok := _pair_together()
 	if not _both_latched:
 		if ok and not blocked:
 			_both_t += dt
-			_offer(50, 0, "Duas mãos juntas — segure", clampf(_both_t / BOTH_HOLD, 0.0, 1.0))
+			_offer(50, 0, "Duas mãos lado a lado — segure", clampf(_both_t / BOTH_HOLD, 0.0, 1.0))
 			if _both_t >= BOTH_HOLD and _can_fire():
 				_both_latched = true
 				_both_off = 0.0
@@ -519,6 +537,9 @@ func _eval_both(dt: float) -> void:
 				_emit_tap(0, "Duas mãos")
 		else:
 			_both_t = 0.0
+			# feedback de descoberta: uma mão aberta no peito já está sendo vista
+			if not blocked and not ok and _both_forming():
+				_offer(20, 0, "Duas mãos: traga a outra mão aberta ao lado", -1.0)
 	else:
 		if ok:
 			_both_off = 0.0

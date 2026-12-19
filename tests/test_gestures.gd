@@ -23,6 +23,8 @@ func _init() -> void:
 	_test_hold_blocks_taps()
 	_test_throw_needs_descent()
 	_test_pinch_after_fist()
+	_test_both_easier_and_push_conflict()
+	_test_throw_easier()
 	_test_head_pose()
 	_test_builder_roundtrip()
 	print("[test] %s: %d checagens, %d falhas" % ["OK" if _fails == 0 else "FALHOU", _checks, _fails])
@@ -363,6 +365,73 @@ func _test_pinch_after_fist() -> void:
 	_check(_count(p2, "press", 2) == 1, "pinça firme depois dispara (eventos=%s)" % str(p2))
 
 
+func _test_both_easier_and_push_conflict() -> void:
+	_begin("duas mãos lado a lado (mais fácil) e sem empurrão roubando")
+	var face := _face()
+	# mãos mais afastadas: scale 0,15 e distância 0,34 ≈ 2,3 larguras de palma (antes 1,65 não pegava)
+	var spaced := func(_i: int) -> Array:
+		return [
+			_hand_raw("open", Vector2(0.50, 0.62), 0.15, 0.1),
+			_hand_raw("open", Vector2(0.84, 0.62), 0.15, -0.1),
+		]
+	var eng := GestureEngine.new()
+	var a := _feed(eng, 45, spaced, face)
+	_check(_count(a, "press", 0) == 1, "duas mãos lado a lado mais afastadas disparam slot 1 (eventos=%s)" % str(a))
+	# duas mãos no peito crescendo (vindo para a câmera) não podem virar empurrão
+	var eng2 := GestureEngine.new()
+	var both_grow := func(i: int) -> Array:
+		var t := float(i) * DT
+		var sc := 0.15 * exp(1.8 * t)
+		return [
+			_hand_raw("open", Vector2(0.50, 0.62), sc, 0.1),
+			_hand_raw("open", Vector2(0.84, 0.62), sc, -0.1),
+		]
+	var b := _feed(eng2, 18, both_grow, face)
+	_check(_count(b, "press", 3) == 0 and eng2.trigger_count[3] == 0, "crescimento das duas mãos juntas não dispara empurrão (eventos=%s)" % str(b))
+	_check(_count(b, "press", 0) == 1 and eng2.trigger_count[0] == 1, "as duas mãos disparam o slot 1 uma vez (eventos=%s, trig=%s)" % [str(b), str(eng2.trigger_count)])
+	# uma mão só no peito mostra a dica de trazer a outra
+	var eng3 := GestureEngine.new()
+	_feed(eng3, 4, func(_i: int) -> Array: return [_hand_raw("open", Vector2(0.66, 0.62), 0.22)], face)
+	_check(eng3.label.find("outra mão") >= 0, "uma mão no peito mostra dica de trazer a outra (label='%s')" % eng3.label)
+	# as duas mãos juntas descendo não viram arremesso
+	var eng4 := GestureEngine.new()
+	var both_down := func(i: int) -> Array:
+		var y := 0.55 + 0.90 * float(i) * DT
+		return [
+			_hand_raw("open", Vector2(0.50, y), 0.15, 0.1),
+			_hand_raw("open", Vector2(0.84, y), 0.15, -0.1),
+		]
+	var d := _feed(eng4, 10, both_down, face)
+	_check(_count(d, "press", 4) == 0 and eng4.trigger_count[4] == 0, "duas mãos lado a lado descendo não disparam arremesso (eventos=%s)" % str(d))
+
+
+func _test_throw_easier() -> void:
+	_begin("arremesso mais alcançável (descida moderada ao lado da cabeça)")
+	var face := _face()
+	# descida moderada (0,65 alturas/s) na zona lateral dispara
+	var eng := GestureEngine.new()
+	var moderate := func(i: int) -> Array:
+		var t := float(i) * DT
+		return [_hand_raw("open", Vector2(0.30, 0.22 + 0.65 * t), 0.22)]
+	var a := _feed(eng, 24, moderate, face)
+	_check(_count(a, "press", 4) == 1 and eng.trigger_count[4] == 1, "descida moderada (0,65) ao lado da cabeça dispara arremesso (eventos=%s)" % str(a))
+	# descida que começa na altura da orelha/ombro (mais embaixo) também dispara
+	var eng2 := GestureEngine.new()
+	var lower := func(i: int) -> Array:
+		var t := float(i) * DT
+		return [_hand_raw("open", Vector2(0.30, 0.50 + 0.70 * t), 0.22)]
+	var b := _feed(eng2, 16, lower, face)
+	_check(_count(b, "press", 4) == 1 and eng2.trigger_count[4] == 1, "descida começando mais baixa ao lado da cabeça dispara (eventos=%s)" % str(b))
+	# descida lenta demais (0,30) não dispara e mostra a dica
+	var eng3 := GestureEngine.new()
+	var slow := func(i: int) -> Array:
+		var t := float(i) * DT
+		return [_hand_raw("open", Vector2(0.30, 0.18 + 0.30 * t), 0.22)]
+	var c := _feed(eng3, 24, slow, face)
+	_check(_count(c, "press", 4) == 0 and eng3.trigger_count[4] == 0, "descida lenta não dispara arremesso (eventos=%s)" % str(c))
+	_check(eng3.label.find("desça rápido") >= 0, "mão parada/lenta ao lado da cabeça mostra a dica (label='%s')" % eng3.label)
+
+
 func _test_head_pose() -> void:
 	_begin("cabeça = mira (HeadPose)")
 	var hp := HeadPose.new()
@@ -384,7 +453,7 @@ func _test_head_pose() -> void:
 	var sum_yaw := 0.0
 	for i in 30:
 		sum_yaw += hp.update(right, DT).x
-	_check(sum_yaw < -1.0, "cabeça p/ direita gira forte em ~1 s (soma dyaw=%.3f)" % sum_yaw)
+	_check(sum_yaw < -0.55 and sum_yaw > -1.20, "cabeça p/ direita gira contido em ~1 s (soma dyaw=%.3f)" % sum_yaw)
 	# esquerda → dyaw positivo
 	hp.reset_calibration()
 	for i in 16:
@@ -393,7 +462,7 @@ func _test_head_pose() -> void:
 	var sum_yaw_l := 0.0
 	for i in 30:
 		sum_yaw_l += hp.update(left, DT).x
-	_check(sum_yaw_l > 1.0, "cabeça p/ esquerda gira forte (soma dyaw=%.3f)" % sum_yaw_l)
+	_check(sum_yaw_l > 0.55 and sum_yaw_l < 1.20, "cabeça p/ esquerda gira contido (soma dyaw=%.3f)" % sum_yaw_l)
 	# olhar para cima (pitch proxy menor) → dpitch positivo
 	hp.reset_calibration()
 	for i in 16:
@@ -403,24 +472,33 @@ func _test_head_pose() -> void:
 	for i in 30:
 		sum_pitch += hp.update(up, DT).y
 	_check(sum_pitch > 0.8, "cabeça p/ cima olha para cima (soma dpitch=%.3f)" % sum_pitch)
-	# zona morta: desvio pequeno não gira
+	# zona morta: desvio pequeno não gira (yaw até 0,032, pitch até 0,020)
 	hp.reset_calibration()
 	for i in 16:
 		hp.update(neutral, DT)
-	var tiny := _face(0.012, 0.53 + 0.016)
+	var tiny := _face(0.025, 0.53 + 0.016)
 	var sum_tiny := Vector2.ZERO
 	for i in 30:
 		sum_tiny += hp.update(tiny, DT)
 	_check(absf(sum_tiny.x) < 0.002 and absf(sum_tiny.y) < 0.002, "dentro da zona morta não gira (soma=%s)" % str(sum_tiny))
-	# pouco além da zona morta já responde (sem segurar o início com curva)
+	# pouco além da zona morta já responde devagar (sem segurar o início com curva)
 	hp.reset_calibration()
 	for i in 16:
 		hp.update(neutral, DT)
-	var small := _face(0.05, 0.53)
+	var small := _face(0.06, 0.53)
 	var sum_small := 0.0
 	for i in 10:
 		sum_small += hp.update(small, DT).x
-	_check(sum_small < -0.08, "virada pequena (0,05) já gira em ~0,33 s (soma dyaw=%.3f)" % sum_small)
+	_check(sum_small < -0.02 and sum_small > -0.12, "virada pequena (0,06) gira suave em ~0,33 s (soma dyaw=%.3f)" % sum_small)
+	# olhada leve para o lado (0,08) por 1 s não pode dar "muitas voltas"
+	hp.reset_calibration()
+	for i in 16:
+		hp.update(neutral, DT)
+	var glance := _face(0.08, 0.53)
+	var sum_glance := 0.0
+	for i in 30:
+		sum_glance += hp.update(glance, DT).x
+	_check(sum_glance < -0.10 and sum_glance > -0.55, "olhada lateral leve (0,08) em 1 s gira pouco (soma dyaw=%.3f)" % sum_glance)
 	# rosto inválido (tamanho zero) não gera NaN
 	var bad := {"ok": 1, "k": [[0.5, 0.2], [0.5, 0.2], [0.5, 0.2], [0.5, 0.2], [0.5, 0.2]]}
 	var d_bad := hp.update(bad, DT)

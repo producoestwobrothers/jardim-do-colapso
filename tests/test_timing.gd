@@ -137,7 +137,7 @@ func _run() -> void:
 	main.player.look = Vector2.ZERO
 	var right := _face(0.15, 0.53)
 	_run_frames(cc, fake, clock, 30, func(_f: int) -> Dictionary: return {"hands": [], "face": right})
-	_check(main.player.look.x < -1.0, "cabeça p/ direita por 0,9 s gira > 1 rad (veio %.2f)" % main.player.look.x)
+	_check(main.player.look.x < -0.45 and main.player.look.x > -1.20, "cabeça p/ direita por 0,9 s gira contido (~0,4–0,9 rad; veio %.2f)" % main.player.look.x)
 	_check(absf(main.player.look.y) < 0.01, "sem giro vertical espúrio (veio %.3f)" % main.player.look.y)
 
 	print("[test] -- pausa longa sem quadros não gera salto (dt limitado a 0,1 s)")

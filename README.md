@@ -62,23 +62,27 @@ Com a webcam, o jogo ganha duas entradas novas sem tirar nenhuma das antigas:
 
 - **Cabeça = mira.** Inclinar/girar a cabeça soma com o mouse no olhar (câmera e ponto mirado).
   O jogo se autocalibra na pose neutra em ~0,45 s ao abrir (tecla `C` recalibra) e ignora
-  micro-movimentos (zona morta). A resposta é moderada: um desvio pequeno já começa a girar e
-  virar a cabeça dá velocidade de mouse. Andar continua sendo só no `WASD`.
+  micro-movimentos (zona morta). O giro lateral é contido de propósito: pequenos ajustes de olhar
+  para o lado não mexem a câmera, só uma virada de cabeça de verdade gira (até ~1,3 rad/s).
+  Cima/baixo continua na mesma resposta. Andar continua sendo só no `WASD`.
 - **Mãos = 5 gestos = 5 técnicas** do personagem atual (os mesmos slots das teclas `1`–`5`):
 
 | Gesto | Slot | Como fazer |
 | --- | --- | --- |
-| Duas mãos abertas juntas | `1` | Mãos abertas, palmas à frente, lado a lado na altura do peito; segure ~0,4 s |
+| Duas mãos lado a lado | `1` | Mãos abertas, palmas à frente, lado a lado (sem encostar) na altura do peito; segure ~0,4 s |
 | Punho fechado → abrir | `2` | Feche o punho e segure para carregar; abra a mão para lançar. Sumir com a mão cancela a carga sem disparar |
 | Pinça | `3` | Polegar + indicador encostados por ~0,15 s |
 | Empurrão | `4` | Palma aberta na frente do peito, crescendo em direção à câmera (empurra para frente) |
-| Arremesso | `5` | Palma aberta ao lado da cabeça, descendo rápido (movimento de arremessar) |
+| Arremesso | `5` | Palma aberta ao lado da cabeça; desça a mão rápido até a altura do ombro/peito (movimento de arremessar) |
 
 Os gestos usam o tempo real do tracker (~30 Hz) e têm trava curta (~0,3 s) depois de cada disparo:
 só um gesto dispara por vez (ordem de prioridade: punho > pinça > arremesso > empurrão > duas
-mãos) e, enquanto o punho carrega, os outros ficam suspensos — evita emendar técnicas. O gatilho
-reconhecido aparece em destaque acima da prévia (slot + gesto), os 3 últimos ficam no rodapé da
-prévia e cada disparo/cancelamento sai no log do jogo como `[camera] gesto ...`.
+mãos), enquanto o punho carrega os outros ficam suspensos e, com as duas mãos lado a lado no
+peito, o empurrão fica suspenso — evita emendar ou roubar técnicas. O rótulo do gesto em
+andamento aparece na prévia (com a palma ao lado da cabeça: "desça rápido"; com uma mão só no
+peito: "traga a outra mão"). O gatilho reconhecido aparece em destaque acima da prévia (slot +
+gesto), os 3 últimos ficam no rodapé da prévia e cada disparo/cancelamento sai no log do jogo como
+`[camera] gesto ...`.
 
 O tracker local (Python + MediaPipe) roda como processo auxiliar e envia os pontos por UDP em
 `127.0.0.1` (nada sai da máquina). Na primeira vez, prepare o ambiente:

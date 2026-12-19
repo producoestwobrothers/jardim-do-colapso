@@ -6,11 +6,13 @@ extends RefCounted
 ## a direita, como o mouse. Sem rosto, não mexe na câmera.
 
 const CALIB_TIME := 0.45
-const DEAD_YAW := 0.014
+# Eixo horizontal bem mais contido que o vertical: pequenos ajustes de olhar
+# para o lado não podem girar a câmera (só uma virada de cabeça de verdade).
+const DEAD_YAW := 0.032
 const DEAD_PITCH := 0.020
-const RANGE_YAW := 0.090
+const RANGE_YAW := 0.170
 const RANGE_PITCH := 0.120
-const YAW_RATE_MAX := 2.20   # rad/s com a cabeça totalmente virada
+const YAW_RATE_MAX := 1.30   # rad/s com a cabeça totalmente virada
 const PITCH_RATE_MAX := 1.30
 const CURVE_EXPO := 1.0      # linear (sem segurar o início do movimento)
 const SMOOTH := 16.0

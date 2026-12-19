@@ -15,11 +15,11 @@ const HAND_CONNECTIONS := [
 const PREVIEW_SIZES := [Vector2(400, 300), Vector2(300, 225), Vector2(200, 150)]
 const PREVIEW_NAMES := ["Grande", "Média", "Pequena"]
 const GUIDE_LINES := [
-	["1", "Duas mãos abertas juntas no peito · segure"],
+	["1", "Duas mãos abertas lado a lado no peito · segure"],
 	["2", "Punho fechado · segure → abra a mão para lançar"],
 	["3", "Pinça (polegar + indicador)"],
 	["4", "Palma aberta no peito → empurre para frente"],
-	["5", "Palma aberta ao lado da cabeça → arremesse"],
+	["5", "Palma aberta ao lado da cabeça → desça rápido (arremesso)"],
 ]
 const SLOT_ORDER := [0, 1, 2, 3, 4]
 
