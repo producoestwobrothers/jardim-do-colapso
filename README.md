@@ -56,7 +56,7 @@ Os controles de teclado e mouse funcionam sempre, inclusive no modo câmera (mod
 Teclas extras no **modo câmera**: `H` mostra/esconde a guia de gestos, `C` recalibra a cabeça
 (centraliza o olhar) e `P` alterna o tamanho da prévia da webcam.
 
-## Modo câmera (V4 — em teste)
+## Modo câmera (V4)
 
 Com a webcam, o jogo ganha duas entradas novas sem tirar nenhuma das antigas:
 
@@ -87,8 +87,9 @@ gesto), os 3 últimos ficam no rodapé da prévia e cada disparo/cancelamento sa
 O tracker local (Python + MediaPipe) roda como processo auxiliar e envia os pontos por UDP em
 `127.0.0.1` (nada sai da máquina). Na primeira vez, prepare o ambiente:
 `powershell -ExecutionPolicy Bypass -File tracker\preparar.ps1` (cria `tracker\.venv` e baixa os
-modelos com conferência de SHA-256). O zip de teste ainda **não embute** o tracker: por enquanto o
-modo câmera roda a partir da pasta do projeto. Detalhes do protocolo: [`tracker/PROTOCOLO.md`](tracker/PROTOCOLO.md).
+modelos com conferência de SHA-256). O zip oficial ainda **não embute** o tracker: por enquanto o
+modo câmera roda a partir da pasta do projeto (`Jogar.bat`); no zip, sem o rastreador, o jogo abre
+normalmente no menu e oferece jogar sem câmera. Detalhes do protocolo: [`tracker/PROTOCOLO.md`](tracker/PROTOCOLO.md).
 
 Se a câmera não abrir (em uso por outro programa, ausente ou sem permissão), o jogo mostra o erro e
 oferece **Tentar de novo** ou **Jogar sem câmera**. O modo câmera só é suspenso automaticamente nas

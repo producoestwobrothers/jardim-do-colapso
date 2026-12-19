@@ -11,7 +11,7 @@ signal quit_requested()
 
 enum View { HIDDEN, INITIAL, PAUSE, ERROR }
 
-const VERSION_TAG := "v0.4.0-teste.2"
+const VERSION_TAG := "v0.4.0"
 
 var main: Node3D
 var view: int = View.HIDDEN
