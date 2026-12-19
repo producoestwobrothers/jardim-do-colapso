@@ -11,3 +11,8 @@ capturas/
 # Temporarios / logs
 *.tmp
 *.log
+
+# Runtime local do tracker do modo camera (V4): recriavel com tracker/preparar.ps1
+tracker/.venv/
+tracker/models/
+tracker/__pycache__/

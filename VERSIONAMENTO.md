@@ -41,7 +41,7 @@ E:\PROJETOS\jardim-do-colapso\
    # ... editar, testar ...
    git add -A; git commit -m "Personagens: Corvo e Relampago"
    ```
-2. Gere e valide o build de teste (roda parse headless, demos automaticas por kit com 32/20/18 capturas, export Windows e zip):
+2. Gere e valide o build de teste (roda parse headless, demos automaticas por kit com 32/20/18 capturas + demo `maos` com 22, export Windows e zip):
    ```powershell
    .\ferramentas\build.ps1 -Canal teste -Versao 0.2.0-teste.1
    ```
@@ -68,7 +68,7 @@ E:\PROJETOS\jardim-do-colapso\
 ## O que o build verifica
 
 - Checagem headless do projeto (`--headless --quit-after 2`) sem `SCRIPT ERROR`/`Parse Error`/`ERROR:`.
-- Demos automaticas por kit (1600x900, audio Dummy, cada uma em processo separado): `-- --demo` (Vazio, 32 capturas), `-- --demo=corvo` (Corvo, 20) e `-- --demo=relampago` (Relampago, 18): exit 0, contagem exata de PNGs e linha final com `timescale=1.00`, `cinematic=false`, `locked=false` (Corvo e Relampago tambem exigem `heroi=<kit>`; o Vazio preserva a linha original).
+- Demos automaticas por kit (1600x900, audio Dummy, cada uma em processo separado): `-- --demo` (Vazio, 32 capturas), `-- --demo=corvo` (Corvo, 20), `-- --demo=relampago` (Relampago, 18) e `-- --demo=maos` (modo camera com maos/rosto sinteticos, sem webcam, 22): exit 0, contagem exata de PNGs e linha final com `timescale=1.00`, `cinematic=false`, `locked=false`, `heroi=vazio` em vazio/maos e `heroi=<kit>` nos demais; a demo `maos` tambem exige `[demo] maos: resumo` com `gatilhos=[1,4,2,1,1]`, `cancelamentos=[0,1,0,0,0]` e `calibrada=true`.
   Use `-PularDemo` apenas em teste rapido; o build oficial sai por `promover.ps1` (demo roda por padrao).
 - Export Windows x64 com PCK embutido: um unico `JardimDoColapso.exe`; zip com o mesmo nome dentro de `versoes\<canal>\v<versao>\`.
 - SHA-256 registrado em `versoes\atual.json`, `NOTAS.md` e nas notas do Release.

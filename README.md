@@ -29,9 +29,14 @@ Organização de versões (branch `teste` → aprovação → branch `main` + Re
 tools\Godot_v4.8-stable_win64.exe --path .
 ```
 
-Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de novo fecha o jogo).
+Ao abrir, o jogo mostra o **menu inicial**: escolha **Jogar sem câmera** (WASD + mouse + teclas 1–5)
+ou **Jogar com câmera (mãos + cabeça)**. Em jogo, `Esc` abre a pausa (Continuar, trocar de modo ou
+Sair) e o mouse é capturado de novo. O modo escolhido fica salvo em `user://camera.cfg` como sugestão
+para a próxima abertura.
 
 ## Controles
+
+Os controles de teclado e mouse funcionam sempre, inclusive no modo câmera (modo híbrido).
 
 | Tecla | Ação |
 | --- | --- |
@@ -46,7 +51,50 @@ Ao abrir, clique na janela para capturar o mouse. `Esc` solta o mouse (`Esc` de 
 | Botão direito (segurar) | Mirar em 1ª pessoa; solte para voltar à 3ª pessoa |
 | `Tab` | Troca de personagem: Vazio → Corvo → Relâmpago |
 | `R` | Restaurar o mundo (reconstrói tudo) |
-| `Esc` | Soltar o mouse |
+| `Esc` | Pausa / menu (Continuar, trocar de modo, Sair) |
+
+Teclas extras no **modo câmera**: `H` mostra/esconde a guia de gestos, `C` recalibra a cabeça
+(centraliza o olhar) e `P` alterna o tamanho da prévia da webcam.
+
+## Modo câmera (V4)
+
+Com a webcam, o jogo ganha duas entradas novas sem tirar nenhuma das antigas:
+
+- **Cabeça = mira.** Inclinar/girar a cabeça soma com o mouse no olhar (câmera e ponto mirado).
+  O jogo se autocalibra na pose neutra em ~0,45 s ao abrir (tecla `C` recalibra) e ignora
+  micro-movimentos (zona morta). O giro lateral é contido de propósito: pequenos ajustes de olhar
+  para o lado não mexem a câmera, só uma virada de cabeça de verdade gira (até ~1,3 rad/s).
+  Cima/baixo continua na mesma resposta. Andar continua sendo só no `WASD`.
+- **Mãos = 5 gestos = 5 técnicas** do personagem atual (os mesmos slots das teclas `1`–`5`):
+
+| Gesto | Slot | Como fazer |
+| --- | --- | --- |
+| Duas mãos lado a lado | `1` | Mãos abertas, palmas à frente, lado a lado (sem encostar) na altura do peito; segure ~0,4 s |
+| Punho fechado → abrir | `2` | Feche o punho e segure para carregar; abra a mão para lançar. Sumir com a mão cancela a carga sem disparar |
+| Pinça | `3` | Polegar + indicador encostados por ~0,15 s |
+| Empurrão | `4` | Palma aberta na frente do peito, crescendo em direção à câmera (empurra para frente) |
+| Arremesso | `5` | Palma aberta ao lado da cabeça; desça a mão rápido até a altura do ombro/peito (movimento de arremessar) |
+
+Os gestos usam o tempo real do tracker (~30 Hz) e têm trava curta (~0,3 s) depois de cada disparo:
+só um gesto dispara por vez (ordem de prioridade: punho > pinça > arremesso > empurrão > duas
+mãos), enquanto o punho carrega os outros ficam suspensos e, com as duas mãos lado a lado no
+peito, o empurrão fica suspenso — evita emendar ou roubar técnicas. O rótulo do gesto em
+andamento aparece na prévia (com a palma ao lado da cabeça: "desça rápido"; com uma mão só no
+peito: "traga a outra mão"). O gatilho reconhecido aparece em destaque acima da prévia (slot +
+gesto), os 3 últimos ficam no rodapé da prévia e cada disparo/cancelamento sai no log do jogo como
+`[camera] gesto ...`.
+
+O tracker local (Python + MediaPipe) roda como processo auxiliar e envia os pontos por UDP em
+`127.0.0.1` (nada sai da máquina). Na primeira vez, prepare o ambiente:
+`powershell -ExecutionPolicy Bypass -File tracker\preparar.ps1` (cria `tracker\.venv` e baixa os
+modelos com conferência de SHA-256). O zip oficial ainda **não embute** o tracker: por enquanto o
+modo câmera roda a partir da pasta do projeto (`Jogar.bat`); no zip, sem o rastreador, o jogo abre
+normalmente no menu e oferece jogar sem câmera. Detalhes do protocolo: [`tracker/PROTOCOLO.md`](tracker/PROTOCOLO.md).
+
+Se a câmera não abrir (em uso por outro programa, ausente ou sem permissão), o jogo mostra o erro e
+oferece **Tentar de novo** ou **Jogar sem câmera**. O modo câmera só é suspenso automaticamente nas
+técnicas com câmera cinematográfica, pausa e menus.
+
 
 ## Ataques básicos e mira
 
@@ -119,12 +167,22 @@ domínio, queda do meteoro etc.) para a captura sair sempre no momento certo:
 | `--demo` | Mago do Vazio (roteiro original) | 32 |
 | `--demo=corvo` | Corvo | 20 |
 | `--demo=relampago` | Relâmpago | 18 |
+| `--demo=maos` | Modo câmera (mãos/rosto sintéticos, sem webcam) | 22 |
 
 ```powershell
 tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo
 tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo=corvo
 tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo=relampago
+tools\Godot_v4.8-stable_win64_console.exe --path . --resolution 1600x900 --audio-driver Dummy -- --demo=maos
 ```
+
+Também dá para abrir direto num modo: `-- --modo=sem` ou `-- --modo=camera` (pula o menu inicial).
+Para um teste rápido do modo câmera com a webcam de verdade, `-- --modo=camera --smoke-camera=8`
+mostra o estado do tracker/gestos no console e fecha sozinho.
+
+A demo `--demo=maos` passa mãos e rosto sintéticos pelo mesmo caminho do modo câmera
+(`HandFeatures` → `GestureEngine`/`HeadPose` → `Powers`), prova os 5 gestos no Vazio, o cancelamento
+do punho, o Corvo e o Relâmpago, e termina com `heroi=vazio` e resumo `[demo] maos: resumo`.
 
 As imagens vão para `capturas\` (ou para a pasta definida em `JARDIM_SHOTS`). O roteiro está em
 `scripts/demo.gd`; a linha final `[demo] fim:` informa estruturas vivas, FPS, `timescale`, `cinematic`,
@@ -156,8 +214,16 @@ scripts/
   destructible.gd       estrutura destrutível (shards, som, integridade)
   audio.gd              sons procedurais (síntese na hora, sem arquivos)
   util.gd               utilidades (altura do terreno, meshes, materiais)
-  demo.gd               modo demonstração/captura (roteiros Vazio, Corvo e Relâmpago)
+  demo.gd               modo demonstração/captura (roteiros Vazio, Corvo, Relâmpago e mãos/câmera)
+  menu.gd               menu inicial, pausa e erro da câmera (GameMenu)
+  camera/               modo câmera: tracker_client.gd (UDP + processo Python), head_pose.gd (cabeça = mira),
+                        hand_features.gd, hand_pose_builder.gd, gesture_engine.gd (5 gestos → slots),
+                        camera_controls.gd (orquestra/suspende/dispara), camera_overlay.gd (prévia/esqueleto/guia)
 shaders/                energy, void_dome, post, terrain, water, rock, ring, flag, aura
+tests/                  test_gestures.gd (headless: gestos, trava/prioridade, cabeça, features e builder),
+                        test_menu.gd (menu inicial, pausa/Esc, troca de modo e erro da câmera),
+                        test_timing.gd (tempo real do modo câmera ao vivo x fps do jogo)
+tracker/                tracker.py (MediaPipe local), PROTOCOLO.md, preparar.ps1
 capturas/               PNGs da última demo
 tools/                  Godot 4.8 stable (win64)
 ```

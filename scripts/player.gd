@@ -155,6 +155,14 @@ func _input_locked() -> bool:
 	return main != null and (main.controls_locked or cinematic_active)
 
 
+func add_camera_look(dyaw: float, dpitch: float) -> void:
+	## Giro de câmera vindo do modo câmera (cabeça = mira). Mesmos limites do mouse.
+	if _input_locked() or main == null:
+		return
+	yaw += dyaw
+	pitch = clampf(pitch + dpitch, lerpf(-1.1, -1.25, aim_blend), lerpf(0.55, 1.18, aim_blend))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if main != null and main.demo_mode:
 		return
