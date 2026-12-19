@@ -192,6 +192,9 @@ func _build_help() -> void:
 func _refresh_help() -> void:
 	if help_vb == null:
 		return
+	var cam_help: bool = main != null and main.camera_mode
+	if help_panel != null:
+		help_panel.offset_bottom = 22.0 + (300.0 if cam_help else 248.0)
 	for ch in help_vb.get_children():
 		help_vb.remove_child(ch)
 		ch.queue_free()
@@ -221,9 +224,18 @@ func _refresh_help() -> void:
 		lines.append("1  %s   ·   2  %s   ·   3  %s" % [n0, n1, n2])
 		lines.append("4  %s   ·   5  %s" % [n3, n4])
 	lines.append("Botão esquerdo  ataque básico  ·  Segure botão direito  mirar em 1ª pessoa")
-	lines.append("Esc  solta o mouse (clique para capturar de novo)")
+	if cam_help:
+		lines.append("Câmera: cabeça mira · 5 gestos = técnicas (H guia) · C centraliza cabeça")
+		lines.append("P tamanho da prévia  ·  Esc pausa / troca de modo (câmera ↔ sem câmera)")
+	else:
+		lines.append("Esc  menu / pausa (troca de modo com ou sem câmera)")
 	for ln in lines:
 		help_vb.add_child(_mini_label(String(ln), 13, Color(0.9, 0.88, 0.98)))
+
+
+## Força o redesenho do painel de ajuda (usado ao trocar de modo).
+func refresh_help() -> void:
+	_refresh_help()
 
 
 func _short_slot(sname: String) -> String:

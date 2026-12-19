@@ -201,6 +201,20 @@ func release_slot(i: int) -> void:
 		a.hold_end()
 
 
+## Cancela uma carga (mode "hold") sem disparar: usado quando o gesto se perde
+## (mão some), a pose quebra, ou o jogo pausa/trava.
+func abort_slot(i: int) -> void:
+	var a = ability(i)
+	if a == null:
+		return
+	if a.mode() != "hold":
+		return
+	if a.has_method("cancel_charge"):
+		a.cancel_charge()
+	elif a.is_charging():
+		a.cancel()
+
+
 # ------------------------------------------------------------------ ataque básico (botão esquerdo)
 
 func attack_press() -> void:

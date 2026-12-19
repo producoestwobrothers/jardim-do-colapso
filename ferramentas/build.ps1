@@ -72,9 +72,10 @@ Write-Output "[build] checagem headless OK (exit=$parseExit)"
 
 # 2) Demos automaticas por kit (processos separados; estado final limpo)
 $demoCases = @(
-    @{ Kit = 'vazio'; Arg = '--demo'; Esperado = 32 },
-    @{ Kit = 'corvo'; Arg = '--demo=corvo'; Esperado = 20 },
-    @{ Kit = 'relampago'; Arg = '--demo=relampago'; Esperado = 18 }
+    @{ Kit = 'vazio'; Arg = '--demo'; Esperado = 32; Heroi = 'vazio' },
+    @{ Kit = 'corvo'; Arg = '--demo=corvo'; Esperado = 20; Heroi = 'corvo' },
+    @{ Kit = 'relampago'; Arg = '--demo=relampago'; Esperado = 18; Heroi = 'relampago' },
+    @{ Kit = 'maos'; Arg = '--demo=maos'; Esperado = 22; Heroi = 'vazio' }
 )
 $demoInfo = 'pulada (-PularDemo)'
 if (-not $PularDemo) {
@@ -102,9 +103,20 @@ if (-not $PularDemo) {
         $shots = @(Get-ChildItem -LiteralPath $demoDir -Filter '*.png' -ErrorAction SilentlyContinue)
         if ($shots.Count -ne [int]$case.Esperado) { throw "Demo $kit gerou $($shots.Count) capturas (esperado $($case.Esperado)). Veja $demoLog" }
         $fim = @(Select-String -LiteralPath $demoLog -Pattern '\[demo\] fim:' -ErrorAction SilentlyContinue) | Select-Object -Last 1
-        $heroiOk = ($kit -eq 'vazio') -or ($fim -and $fim.Line -match "heroi=$kit")
+        $heroiOk = $true
+        $heroiTxt = ''
+        if ($kit -ne 'vazio') {
+            $heroiOk = $fim -and ($fim.Line -match "heroi=$($case.Heroi)")
+            $heroiTxt = ", heroi=$($case.Heroi)"
+        }
         if (-not $fim -or $fim.Line -notmatch 'timescale=1\.00' -or $fim.Line -notmatch 'cinematic=false' -or $fim.Line -notmatch 'locked=false' -or -not $heroiOk) {
-            throw "Estado final da demo $kit invalido (esperado timescale=1.00, cinematic=false, locked=false$(if ($kit -ne 'vazio') { ", heroi=$kit" })). Veja $demoLog"
+            throw "Estado final da demo $kit invalido (esperado timescale=1.00, cinematic=false, locked=false$heroiTxt). Veja $demoLog"
+        }
+        if ($kit -eq 'maos') {
+            $resumoMaos = @(Select-String -LiteralPath $demoLog -Pattern '\[demo\] maos: resumo' -ErrorAction SilentlyContinue) | Select-Object -Last 1
+            if (-not $resumoMaos -or $resumoMaos.Line -notmatch 'gatilhos=\[\s*1,\s*4,\s*2,\s*1,\s*1\s*\]' -or $resumoMaos.Line -notmatch 'cancelamentos=\[\s*0,\s*1,\s*0,\s*0,\s*0\s*\]' -or $resumoMaos.Line -notmatch 'calibrada=true') {
+                throw "Demo maos: resumo de gestos inesperado (esperado gatilhos [1,4,2,1,1], cancelamentos [0,1,0,0,0], calibrada=true). Veja $demoLog"
+            }
         }
         $resumo = $fim.Line -replace '^\[demo\] fim:\s*', ''
         $demoResumos += "$kit=$($shots.Count) ($resumo)"

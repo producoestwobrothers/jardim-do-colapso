@@ -9,6 +9,13 @@ var player: Player
 var powers: Powers
 var hud: HUD
 var post: PostFX
+var camera_controls: CameraControls
+var overlay: CameraOverlay
+var menu: GameMenu
+var menu_open := false
+var camera_mode := false
+var _modo_arg := ""
+var _smoke_seconds := 0.0
 
 var spawn_point := Vector3(0.6, 0.8, 13.0)
 var shards: Array = []
@@ -70,18 +77,54 @@ func _ready() -> void:
 		elif a.begins_with("--demo="):
 			demo_mode = true
 			demo_kit = a.substr(7)
+		elif a.begins_with("--modo="):
+			_modo_arg = a.substr(7)
+		elif a.begins_with(CameraControls.SMOKE_FLAG):
+			_smoke_seconds = float(a.substr(CameraControls.SMOKE_FLAG.length()))
+	camera_controls = CameraControls.new()
+	camera_controls.name = "CameraControles"
+	add_child(camera_controls)
+	camera_controls.setup(self)
+	camera_controls.state_changed.connect(_on_camera_state_changed)
+	var overlay_layer := CanvasLayer.new()
+	overlay_layer.name = "CameraOverlayLayer"
+	overlay_layer.layer = 21
+	add_child(overlay_layer)
+	overlay = CameraOverlay.new()
+	overlay.name = "CameraOverlay"
+	overlay_layer.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.setup(self)
+	menu = GameMenu.new()
+	menu.name = "Menu"
+	add_child(menu)
+	menu.setup(self)
+	menu.mode_chosen.connect(_on_menu_mode_chosen)
+	menu.resume_requested.connect(_on_menu_resume)
+	menu.retry_requested.connect(_on_menu_retry)
+	menu.quit_requested.connect(_on_menu_quit)
 	if OS.has_environment("JARDIM_DEMO"):
 		demo_mode = true
 	if demo_mode:
-		if demo_kit != "" and demo_kit != "vazio" and Characters.ORDER.has(demo_kit):
+		if demo_kit == "maos":
+			camera_mode = true
+			camera_controls.enter_demo()
+		elif demo_kit != "" and demo_kit != "vazio" and Characters.ORDER.has(demo_kit):
 			powers.set_character(demo_kit)
+		if hud != null:
+			hud.refresh_help()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		var dm := Demo.new()
 		dm.main = self
 		dm.name = "Demo"
 		add_child(dm)
+	elif _smoke_seconds > 0.0:
+		camera_controls.start_smoke(_smoke_seconds)
+		_start_game(true, false)
+	elif _modo_arg == "camera" or _modo_arg == "sem":
+		_start_game(_modo_arg == "camera", false)
 	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_show_initial_menu()
 
 
 # ------------------------------------------------------------------ entrada
@@ -123,11 +166,147 @@ func _setup_input() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("reset") and not demo_mode:
+	if demo_mode or menu_open or _smoke_seconds > 0.0:
+		return
+	if event.is_action_pressed("reset"):
 		Engine.time_scale = 1.0
 		get_tree().call_deferred("reload_current_scene")
-	elif event.is_action_pressed("switch_char") and not demo_mode:
+	elif event.is_action_pressed("switch_char"):
 		powers.switch_character()
+
+
+# ------------------------------------------------------------------ menu e modos
+
+const CAMERA_CFG := "user://camera.cfg"
+
+
+func _load_last_mode() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(CAMERA_CFG) == OK:
+		return String(cfg.get_value("camera", "last_mode", "sem"))
+	return "sem"
+
+
+func _save_last_mode(camera: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CAMERA_CFG)
+	cfg.set_value("camera", "last_mode", "camera" if camera else "sem")
+	cfg.save(CAMERA_CFG)
+
+
+func _show_initial_menu() -> void:
+	menu_open = true
+	controls_locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.open_initial(_load_last_mode())
+
+
+func _start_game(camera: bool, save_mode := true) -> void:
+	menu.hide_menu()
+	menu_open = false
+	camera_mode = camera
+	if save_mode:
+		_save_last_mode(camera)
+	if hud != null:
+		hud.refresh_help()
+	if camera:
+		controls_locked = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		camera_controls.activate()
+		if camera_controls.state == CameraControls.State.LIVE:
+			controls_locked = false
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		camera_controls.deactivate()
+		controls_locked = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _resume_game() -> void:
+	get_tree().paused = false
+	menu.hide_menu()
+	menu_open = false
+	controls_locked = false
+	_save_last_mode(camera_mode)
+	if hud != null:
+		hud.refresh_help()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Chamado pelo menu quando Esc é apertado em jogo (com o menu ainda escondido).
+func request_pause() -> void:
+	if demo_mode or menu_open or _smoke_seconds > 0.0:
+		return
+	if powers != null and powers.locked:
+		return
+	if camera_controls != null and camera_controls.is_starting():
+		return
+	menu_open = true
+	controls_locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+	menu.open_pause(camera_mode)
+
+
+func _show_camera_error() -> void:
+	controls_locked = true
+	menu_open = true
+	if get_tree().paused:
+		get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.open_error(camera_controls.error_msg)
+
+
+func _on_camera_state_changed() -> void:
+	if not camera_mode:
+		return
+	match camera_controls.state:
+		CameraControls.State.LIVE:
+			if not menu_open:
+				controls_locked = false
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		CameraControls.State.ERROR:
+			if not (menu_open and menu.view == GameMenu.View.ERROR):
+				_show_camera_error()
+
+
+func _on_menu_mode_chosen(camera: bool) -> void:
+	get_tree().paused = false
+	if camera == camera_mode:
+		if not camera:
+			_resume_game()
+			return
+		if camera_controls.state == CameraControls.State.LIVE:
+			_resume_game()
+			return
+	_start_game(camera)
+
+
+func _on_menu_resume() -> void:
+	_resume_game()
+
+
+func _on_menu_retry() -> void:
+	get_tree().paused = false
+	menu.hide_menu()
+	menu_open = false
+	controls_locked = true
+	camera_mode = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	camera_controls.activate()
+	if camera_controls.state == CameraControls.State.LIVE:
+		controls_locked = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_menu_quit() -> void:
+	get_tree().quit()
+
+
+func quit_smoke() -> void:
+	if player != null:
+		print("[camera] smoke: player pos=%s yaw=%.3f pitch=%.3f" % [str(player.global_position), player.yaw, player.pitch])
+	get_tree().quit()
 
 
 # ------------------------------------------------------------------ ambiente
