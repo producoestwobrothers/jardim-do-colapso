@@ -44,18 +44,20 @@ const FIST_LOST_ABORT := 0.12
 const FIST_RELAX_ABORT := 0.16
 const HOLD_REST_OFF := 0.10
 const PINCH_HOLD := 0.11        # + 0,04 s de dwell = ~0,15 s
+const PINCH_FIST_SETTLE := 0.12 # pinça não conta logo depois de um punho (transição)
 const PUSH_RATE := 1.05         # crescimento relativo da mão por segundo
 const PUSH_TIME := 0.07
 const PUSH_UNLATCH_RATE := 0.40
-const PUSH_UNLATCH_TIME := 0.22
-const THROW_VY := 0.90          # velocidade para baixo (alturas/s)
-const THROW_RATE := 1.25
-const THROW_TIME := 0.05
-const THROW_UNLATCH_TIME := 0.20
+const PUSH_UNLATCH_TIME := 0.28
+const THROW_VY := 1.00          # descida clara ao lado da cabeça (alturas/s)
+const THROW_TIME := 0.06
+const THROW_UNLATCH_TIME := 0.25
 const BOTH_HOLD := 0.40
 const BOTH_DIST_K := 1.65
 const BOTH_UNLATCH_TIME := 0.18
+const FIRE_LOCK := 0.30         # pausa curta após qualquer disparo/cancelamento
 const GRACE := 0.35
+const HISTORY_MAX := 3
 
 var events: Array = []
 var tracks: Array = []
@@ -72,6 +74,8 @@ var hold_relax := 0.0
 var _next_id := 1
 var _face: Dictionary = {}
 var _grace := 0.0
+var _fire_lock := 0.0
+var _fired_now := false
 var _both_t := 0.0
 var _both_latched := false
 var _both_off := 0.0
@@ -87,7 +91,9 @@ var label_progress := -1.0
 var label_prio := -1
 var last_gesture := ""
 var last_gesture_type := ""   # "press" ou "abort" (release não sobrescreve)
+var last_gesture_slot := -1
 var last_gesture_ms := 0
+var history: Array = []       # últimos HISTORY_MAX gestos (slot, gesto, tipo, ms)
 
 
 func reset() -> void:
@@ -108,13 +114,17 @@ func reset() -> void:
 	_throw_latched = false
 	_throw_off = 0.0
 	_grace = 0.0
+	_fire_lock = 0.0
+	_fired_now = false
 	label = ""
 	label_slot = -1
 	label_progress = -1.0
 	label_prio = -1
 	last_gesture = ""
 	last_gesture_type = ""
+	last_gesture_slot = -1
 	last_gesture_ms = 0
+	history.clear()
 
 
 ## Suspende (pausa, cinematográfica, trava): cancela carga em andamento e
@@ -136,6 +146,7 @@ func suspend() -> void:
 	_throw_latched = false
 	_throw_off = 0.0
 	_grace = GRACE
+	_fired_now = false
 	label = ""
 	label_slot = -1
 	label_progress = -1.0
@@ -155,7 +166,10 @@ func update(feats: Array, face: Dictionary, dt: float) -> Array:
 	dt = clampf(dt, 0.0, 0.1)
 	if dt <= 0.0:
 		return events
+	if _fire_lock > 0.0:
+		_fire_lock = maxf(0.0, _fire_lock - dt)
 	_update_tracks(feats, dt)
+	_fired_now = false
 	if _grace > 0.0:
 		_grace -= dt
 		label = ""
@@ -167,12 +181,24 @@ func update(feats: Array, face: Dictionary, dt: float) -> Array:
 	label_slot = -1
 	label_progress = -1.0
 	label_prio = -1
+	# prioridade: punho > pinça > arremesso > empurrão > duas mãos;
+	# no máximo UM gesto novo dispara por quadro.
 	_eval_hold(dt)
-	_eval_pinch(dt)
-	_eval_throw(dt)
-	_eval_push(dt)
-	_eval_both(dt)
+	if not _fired_now:
+		_eval_pinch(dt)
+	if not _fired_now:
+		_eval_throw(dt)
+	if not _fired_now:
+		_eval_push(dt)
+	if not _fired_now:
+		_eval_both(dt)
 	return events
+
+
+## Pode disparar um gesto novo agora? (trava curta, nada disparou neste quadro
+## e nenhuma carga de punho em andamento/descanso)
+func _can_fire() -> bool:
+	return _fire_lock <= 0.0 and not _fired_now and hold_state == 0
 
 
 func take_events() -> Array:
@@ -188,7 +214,8 @@ func _new_track(feat: HandFeatures, dt: float) -> Dictionary:
 		"id": _next_id, "feat": feat, "center": feat.center, "scale": feat.palm_len,
 		"vcenter": Vector2.ZERO, "scale_rate": 0.0, "missed": 0.0, "updated": true,
 		"open": false, "fist": false, "pinch": false,
-		"open_on": 0.0, "open_off": 0.0, "fist_on": 0.0, "fist_off": 0.0, "pinch_on": 0.0, "pinch_off": 0.0,
+		"open_on": 0.0, "open_off": 0.0, "fist_on": 0.0, "fist_off": 1.0 if not feat.is_fist else 0.0,
+		"pinch_on": 0.0, "pinch_off": 0.0,
 		"push_t": 0.0, "throw_t": 0.0, "pinch_t": 0.0, "pinch_fired": false,
 	}
 	_hyst(tr, "open", feat.is_open, dt)
@@ -257,10 +284,10 @@ func _hyst(tr: Dictionary, key: String, raw: bool, dt: float) -> void:
 				tr[key] = true
 	else:
 		tr[key + "_on"] = 0.0
-		if bool(tr[key]):
-			tr[key + "_off"] = float(tr[key + "_off"]) + dt
-			if float(tr[key + "_off"]) >= DWELL_OFF:
-				tr[key] = false
+		# `_off` = tempo desde que o valor cru ficou false (usado p/ pinça após punho)
+		tr[key + "_off"] = float(tr[key + "_off"]) + dt
+		if bool(tr[key]) and float(tr[key + "_off"]) >= DWELL_OFF:
+			tr[key] = false
 
 
 func _find_track(id: int) -> Dictionary:
@@ -333,7 +360,7 @@ func _eval_hold(dt: float) -> void:
 					hold_timer = 0.0
 				hold_timer += dt
 				_offer(100, 1, "Punho fechado — segure", clampf(hold_timer / FIST_ENGAGE, 0.0, 1.0))
-				if hold_timer >= FIST_ENGAGE:
+				if hold_timer >= FIST_ENGAGE and _can_fire():
 					hold_state = 1
 					hold_timer = 0.0
 					hold_lost = 0.0
@@ -384,27 +411,34 @@ func _eval_hold(dt: float) -> void:
 
 
 func _eval_pinch(dt: float) -> void:
+	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
 	for tr in tracks:
-		if bool(tr["pinch"]):
-			if not bool(tr["pinch_fired"]):
-				tr["pinch_t"] = float(tr["pinch_t"]) + dt
-				_offer(80, 2, "Pinça — segure", clampf(float(tr["pinch_t"]) / PINCH_HOLD, 0.0, 1.0))
-				if float(tr["pinch_t"]) >= PINCH_HOLD:
-					tr["pinch_fired"] = true
-					tr["pinch_t"] = 0.0
-					_emit_tap(2, "Pinça")
-		else:
+		if not bool(tr["pinch"]):
 			tr["pinch_t"] = 0.0
 			tr["pinch_fired"] = false
+			continue
+		# recém saiu de um punho (transição fechar/abrir) ou gesto em andamento: não conta
+		if bool(tr["fist"]) or float(tr["fist_off"]) < PINCH_FIST_SETTLE or blocked:
+			tr["pinch_t"] = 0.0
+			continue
+		if bool(tr["pinch_fired"]):
+			continue
+		tr["pinch_t"] = float(tr["pinch_t"]) + dt
+		_offer(80, 2, "Pinça — segure", clampf(float(tr["pinch_t"]) / PINCH_HOLD, 0.0, 1.0))
+		if float(tr["pinch_t"]) >= PINCH_HOLD and _can_fire():
+			tr["pinch_fired"] = true
+			tr["pinch_t"] = 0.0
+			_emit_tap(2, "Pinça")
 
 
 func _eval_push(dt: float) -> void:
+	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
 	if not _push_latched:
 		for tr in tracks:
-			if bool(tr["open"]) and _in_chest(tr["center"]) and float(tr["scale_rate"]) > PUSH_RATE:
+			if bool(tr["open"]) and _in_chest(tr["center"]) and not blocked and float(tr["scale_rate"]) > PUSH_RATE:
 				tr["push_t"] = float(tr["push_t"]) + dt
 				_offer(60, 3, "Empurrão — empurre para frente", clampf(float(tr["push_t"]) / PUSH_TIME, 0.0, 1.0))
-				if float(tr["push_t"]) >= PUSH_TIME:
+				if float(tr["push_t"]) >= PUSH_TIME and _can_fire():
 					_push_latched = true
 					_push_off = 0.0
 					for t in tracks:
@@ -430,6 +464,7 @@ func _eval_push(dt: float) -> void:
 
 func _eval_throw(dt: float) -> void:
 	var head := _head_info()
+	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
 	if not _throw_latched:
 		for tr in tracks:
 			if not bool(tr["open"]):
@@ -438,11 +473,11 @@ func _eval_throw(dt: float) -> void:
 			var c: Vector2 = tr["center"]
 			if _in_side_zone(c, head):
 				var v: Vector2 = tr["vcenter"]
-				var rate: float = float(tr["scale_rate"])
-				if v.y > THROW_VY or rate > THROW_RATE:
+				# só descida clara (crescimento da mão não dispara arremesso)
+				if not blocked and v.y > THROW_VY:
 					tr["throw_t"] = float(tr["throw_t"]) + dt
 					_offer(70, 4, "Arremesso!", clampf(float(tr["throw_t"]) / THROW_TIME, 0.0, 1.0))
-					if float(tr["throw_t"]) >= THROW_TIME:
+					if float(tr["throw_t"]) >= THROW_TIME and _can_fire():
 						_throw_latched = true
 						_throw_off = 0.0
 						for t in tracks:
@@ -451,7 +486,8 @@ func _eval_throw(dt: float) -> void:
 						break
 				else:
 					tr["throw_t"] = 0.0
-					_offer(30, 4, "Mão ao lado da cabeça — arremesse!", -1.0)
+					if not blocked:
+						_offer(30, 4, "Mão ao lado da cabeça — arremesse!", -1.0)
 			else:
 				tr["throw_t"] = 0.0
 	else:
@@ -470,12 +506,13 @@ func _eval_throw(dt: float) -> void:
 
 
 func _eval_both(dt: float) -> void:
+	var blocked := hold_state != 0 or _fire_lock > 0.0 or _fired_now
 	var ok := _pair_together()
 	if not _both_latched:
-		if ok:
+		if ok and not blocked:
 			_both_t += dt
 			_offer(50, 0, "Duas mãos juntas — segure", clampf(_both_t / BOTH_HOLD, 0.0, 1.0))
-			if _both_t >= BOTH_HOLD:
+			if _both_t >= BOTH_HOLD and _can_fire():
 				_both_latched = true
 				_both_off = 0.0
 				_both_t = 0.0
@@ -494,30 +531,39 @@ func _eval_both(dt: float) -> void:
 
 # ------------------------------------------------------------------ eventos
 
+func _note_fire(type: String, slot: int, name: String) -> void:
+	_fire_lock = FIRE_LOCK
+	_fired_now = true
+	last_gesture = name
+	last_gesture_type = type
+	last_gesture_slot = slot
+	last_gesture_ms = Time.get_ticks_msec()
+	history.append({"type": type, "slot": slot, "gesture": name, "ms": last_gesture_ms})
+	while history.size() > HISTORY_MAX:
+		history.pop_front()
+
+
 func _emit_press(slot: int, name: String) -> void:
 	events.append({"type": "press", "slot": slot, "gesture": name})
 	trigger_count[slot] = int(trigger_count[slot]) + 1
-	last_gesture = name
-	last_gesture_type = "press"
-	last_gesture_ms = Time.get_ticks_msec()
+	_note_fire("press", slot, name)
 
 
 func _emit_release(slot: int, name: String) -> void:
 	events.append({"type": "release", "slot": slot, "gesture": name})
+	# soltar o punho é o momento do disparo: trava gestos novos por um instante
+	_fire_lock = FIRE_LOCK
+	_fired_now = true
 
 
 func _emit_abort(slot: int, name: String) -> void:
 	events.append({"type": "abort", "slot": slot, "gesture": name})
 	abort_count[slot] = int(abort_count[slot]) + 1
-	last_gesture = name
-	last_gesture_type = "abort"
-	last_gesture_ms = Time.get_ticks_msec()
+	_note_fire("abort", slot, name)
 
 
 func _emit_tap(slot: int, name: String) -> void:
 	events.append({"type": "press", "slot": slot, "gesture": name})
 	events.append({"type": "release", "slot": slot, "gesture": name})
 	trigger_count[slot] = int(trigger_count[slot]) + 1
-	last_gesture = name
-	last_gesture_type = "press"
-	last_gesture_ms = Time.get_ticks_msec()
+	_note_fire("press", slot, name)

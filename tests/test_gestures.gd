@@ -18,6 +18,11 @@ func _init() -> void:
 	_test_throw()
 	_test_hold()
 	_test_suspend_and_grace()
+	_test_fire_lock()
+	_test_priority_one_per_frame()
+	_test_hold_blocks_taps()
+	_test_throw_needs_descent()
+	_test_pinch_after_fist()
 	_test_head_pose()
 	_test_builder_roundtrip()
 	print("[test] %s: %d checagens, %d falhas" % ["OK" if _fails == 0 else "FALHOU", _checks, _fails])
@@ -263,6 +268,101 @@ func _test_suspend_and_grace() -> void:
 	_check(_count(b, "press", 1) == 1, "após grace volta a carregar (eventos=%s)" % str(b))
 
 
+func _test_fire_lock() -> void:
+	_begin("trava curta após disparo (não emenda gesto)")
+	var eng := GestureEngine.new()
+	var face := _face()
+	var pinch := func(_i: int) -> Array: return [_hand_raw("pinch", Vector2(0.66, 0.60), 0.22)]
+	var a := _feed(eng, 6, pinch, face)
+	_check(_count(a, "press", 2) == 1, "pinça disparou (eventos=%s)" % str(a))
+	# troca para mão aberta no peito crescendo rápido (empurrão) dentro da trava (0,3 s)
+	var grow0 := func(i: int) -> Array:
+		var t := float(i) * DT
+		return [_hand_raw("open", Vector2(0.6667, 0.62), 0.20 * exp(1.8 * t))]
+	var b := _feed(eng, 4, grow0, face)
+	_check(_count(b, "press", 3) == 0 and eng.trigger_count[3] == 0, "empurrão não dispara dentro da trava (eventos=%s)" % str(b))
+	# depois da trava, continuando o crescimento, o empurrão dispara uma vez
+	var grow1 := func(i: int) -> Array:
+		var t := 4.0 * DT + float(i) * DT
+		return [_hand_raw("open", Vector2(0.6667, 0.62), 0.20 * exp(1.8 * t))]
+	var c := _feed(eng, 24, grow1, face)
+	_check(_count(c, "press", 3) == 1 and eng.trigger_count[3] == 1, "após a trava o empurrão dispara 1 vez (eventos=%s, count=%d)" % [str(c), eng.trigger_count[3]])
+
+
+func _test_priority_one_per_frame() -> void:
+	_begin("um gesto por quadro (prioridade pinça > empurrão)")
+	var eng := GestureEngine.new()
+	var face := _face()
+	var double_frames: Array = []
+	for i in 10:
+		var t := float(i) * DT
+		var hands := [
+			_hand_raw("pinch", Vector2(0.90, 0.72), 0.22),
+			_hand_raw("open", Vector2(0.50, 0.60), 0.20 * exp(1.6 * t)),
+		]
+		eng.update(_feats(hands), face, DT)
+		var evs := eng.take_events()
+		var slots := {}
+		for e in evs:
+			if String(e["type"]) == "press":
+				slots[int(e["slot"])] = true
+		if slots.size() > 1:
+			double_frames.append(i)
+	_check(double_frames.is_empty(), "nunca dois presses no mesmo quadro (quadros=%s)" % str(double_frames))
+	_check(eng.trigger_count[2] == 1, "pinça disparou 1 vez (count=%d)" % eng.trigger_count[2])
+	_check(eng.trigger_count[3] == 0, "empurrão não disparou junto (count=%d)" % eng.trigger_count[3])
+
+
+func _test_hold_blocks_taps() -> void:
+	_begin("punho carregando bloqueia outros gestos")
+	var eng := GestureEngine.new()
+	var face := _face()
+	var c := Vector2(0.66, 0.62)
+	var a := _feed(eng, 8, func(_i: int) -> Array: return [_hand_raw("fist", c, 0.22)], face)
+	_check(_count(a, "press", 1) == 1 and eng.is_charging(), "punho carregou (eventos=%s)" % str(a))
+	# abre a mão e já cresce no peito: lança, mas não emenda empurrão/pinça/arremesso/duas mãos
+	var grow := func(i: int) -> Array:
+		var t := float(i) * DT
+		return [_hand_raw("open", c, 0.22 * exp(1.8 * t))]
+	var b := _feed(eng, 10, grow, face)
+	_check(_count(b, "release", 1) == 1, "abrir lançou (eventos=%s)" % str(b))
+	_check(_count(b, "press", 3) == 0 and _count(b, "press", 2) == 0 and _count(b, "press", 4) == 0, "sem gestos emendados depois de abrir (eventos=%s)" % str(b))
+	_check(eng.trigger_count[3] == 0 and eng.trigger_count[0] == 0, "contadores limpos (trig=%s)" % str(eng.trigger_count))
+
+
+func _test_throw_needs_descent() -> void:
+	_begin("arremesso exige descida ao lado da cabeça")
+	var face := _face()
+	# crescer ao lado da cabeça (sem descer) não é arremesso
+	var eng := GestureEngine.new()
+	var grow_side := func(i: int) -> Array:
+		var t := float(i) * DT
+		return [_hand_raw("open", Vector2(0.30, 0.30), 0.20 * exp(1.6 * t))]
+	var a := _feed(eng, 16, grow_side, face)
+	_check(_count(a, "press", 4) == 0 and eng.trigger_count[4] == 0, "crescer ao lado da cabeça não é arremesso (eventos=%s)" % str(a))
+	# descer claro ao lado da cabeça dispara
+	var eng2 := GestureEngine.new()
+	var down := func(i: int) -> Array:
+		var y := 0.10 + 1.20 * float(i) * DT
+		return [_hand_raw("open", Vector2(0.30, y), 0.22)]
+	var b := _feed(eng2, 20, down, face)
+	_check(_count(b, "press", 4) == 1 and eng2.trigger_count[4] == 1, "descer rápido ao lado dispara (eventos=%s)" % str(b))
+
+
+func _test_pinch_after_fist() -> void:
+	_begin("pinça não conta no meio da transição do punho")
+	var eng := GestureEngine.new()
+	var face := _face()
+	var c := Vector2(0.66, 0.60)
+	var a := _feed(eng, 8, func(_i: int) -> Array: return [_hand_raw("fist", c, 0.22)], face)
+	_check(_count(a, "press", 1) == 1, "punho carregou (eventos=%s)" % str(a))
+	var p1 := _feed(eng, 12, func(_i: int) -> Array: return [_hand_raw("pinch", c, 0.22)], face)
+	_check(_count(p1, "abort", 1) == 1 and _count(p1, "release", 1) == 0, "pose quebrada cancela a carga (eventos=%s)" % str(p1))
+	_check(_count(p1, "press", 2) == 0, "pinça não dispara na transição (eventos=%s)" % str(p1))
+	var p2 := _feed(eng, 16, func(_i: int) -> Array: return [_hand_raw("pinch", c, 0.22)], face)
+	_check(_count(p2, "press", 2) == 1, "pinça firme depois dispara (eventos=%s)" % str(p2))
+
+
 func _test_head_pose() -> void:
 	_begin("cabeça = mira (HeadPose)")
 	var hp := HeadPose.new()
@@ -284,7 +384,7 @@ func _test_head_pose() -> void:
 	var sum_yaw := 0.0
 	for i in 30:
 		sum_yaw += hp.update(right, DT).x
-	_check(sum_yaw < -0.15, "cabeça p/ direita gira câmera p/ direita em ~0,5 s (soma dyaw=%.3f)" % sum_yaw)
+	_check(sum_yaw < -1.0, "cabeça p/ direita gira forte em ~1 s (soma dyaw=%.3f)" % sum_yaw)
 	# esquerda → dyaw positivo
 	hp.reset_calibration()
 	for i in 16:
@@ -293,7 +393,7 @@ func _test_head_pose() -> void:
 	var sum_yaw_l := 0.0
 	for i in 30:
 		sum_yaw_l += hp.update(left, DT).x
-	_check(sum_yaw_l > 0.15, "cabeça p/ esquerda gira câmera p/ esquerda (soma dyaw=%.3f)" % sum_yaw_l)
+	_check(sum_yaw_l > 1.0, "cabeça p/ esquerda gira forte (soma dyaw=%.3f)" % sum_yaw_l)
 	# olhar para cima (pitch proxy menor) → dpitch positivo
 	hp.reset_calibration()
 	for i in 16:
@@ -302,16 +402,25 @@ func _test_head_pose() -> void:
 	var sum_pitch := 0.0
 	for i in 30:
 		sum_pitch += hp.update(up, DT).y
-	_check(sum_pitch > 0.08, "cabeça p/ cima olha para cima (soma dpitch=%.3f)" % sum_pitch)
+	_check(sum_pitch > 0.8, "cabeça p/ cima olha para cima (soma dpitch=%.3f)" % sum_pitch)
 	# zona morta: desvio pequeno não gira
 	hp.reset_calibration()
 	for i in 16:
 		hp.update(neutral, DT)
-	var tiny := _face(0.02, 0.53 + 0.02)
+	var tiny := _face(0.012, 0.53 + 0.016)
 	var sum_tiny := Vector2.ZERO
 	for i in 30:
 		sum_tiny += hp.update(tiny, DT)
 	_check(absf(sum_tiny.x) < 0.002 and absf(sum_tiny.y) < 0.002, "dentro da zona morta não gira (soma=%s)" % str(sum_tiny))
+	# pouco além da zona morta já responde (sem segurar o início com curva)
+	hp.reset_calibration()
+	for i in 16:
+		hp.update(neutral, DT)
+	var small := _face(0.05, 0.53)
+	var sum_small := 0.0
+	for i in 10:
+		sum_small += hp.update(small, DT).x
+	_check(sum_small < -0.08, "virada pequena (0,05) já gira em ~0,33 s (soma dyaw=%.3f)" % sum_small)
 	# rosto inválido (tamanho zero) não gera NaN
 	var bad := {"ok": 1, "k": [[0.5, 0.2], [0.5, 0.2], [0.5, 0.2], [0.5, 0.2], [0.5, 0.2]]}
 	var d_bad := hp.update(bad, DT)

@@ -32,6 +32,8 @@ var fps := 0.0
 var _fps_win := 0
 var _fps_t0 := 0
 var _last_proc_ms := 0
+var _last_frame_ms := 0
+var now_source: Callable = Callable()   # testes: relógio falso; em jogo usa Time.get_ticks_msec()
 
 # teste automático (--smoke-camera=N): mostra status e encerra sozinho
 var _smoke_seconds := 0.0
@@ -69,8 +71,9 @@ func activate() -> void:
 	frames_with_face = 0
 	fps = 0.0
 	_fps_win = 0
-	_fps_t0 = Time.get_ticks_msec()
+	_fps_t0 = _now_ms()
 	_last_proc_ms = _fps_t0
+	_last_frame_ms = _fps_t0
 	head.reset_calibration()
 	engine.reset()
 	state = State.STARTING
@@ -118,7 +121,8 @@ func enter_demo() -> void:
 	frames_with_hands = 0
 	frames_with_face = 0
 	fps = 0.0
-	_last_proc_ms = Time.get_ticks_msec()
+	_last_proc_ms = _now_ms()
+	_last_frame_ms = _last_proc_ms
 	head.reset_calibration()
 	engine.reset()
 	state = State.LIVE
@@ -148,14 +152,20 @@ func _exit_tree() -> void:
 		client.stop()
 
 
+func _now_ms() -> int:
+	if now_source.is_valid():
+		return int(now_source.call())
+	return Time.get_ticks_msec()
+
+
 func _process(_delta: float) -> void:
 	if not active or demo_source:
 		return
-	var now := Time.get_ticks_msec()
-	var dt := clampf(float(now - _last_proc_ms) / 1000.0, 0.0, 0.1)
+	var now := _now_ms()
+	var wall_dt := clampf(float(now - _last_proc_ms) / 1000.0, 0.0, 0.1)
 	_last_proc_ms = now
 	if _smoke_seconds > 0.0:
-		_smoke_t += dt
+		_smoke_t += wall_dt
 	match state:
 		State.STARTING:
 			client.poll()
@@ -170,6 +180,11 @@ func _process(_delta: float) -> void:
 				return
 			var f := client.take_frame()
 			if not f.is_empty():
+				# dt = tempo REAL desde o último quadro do tracker consumido, não o
+				# intervalo entre quadros do jogo (o jogo roda a 100+ fps e o tracker a
+				# ~30 Hz; usar o dt do jogo deixava gestos e cabeça ~3-5x mais lentos).
+				var frame_dt := clampf(float(now - _last_frame_ms) / 1000.0, 0.0, 0.1)
+				_last_frame_ms = now
 				frames_read += 1
 				if not (f.get("hands", []) as Array).is_empty():
 					frames_with_hands += 1
@@ -180,7 +195,7 @@ func _process(_delta: float) -> void:
 					fps = float(_fps_win) * 1000.0 / float(maxi(now - _fps_t0, 1))
 					_fps_win = 0
 					_fps_t0 = now
-				_apply_frame(f.get("hands", []), f.get("face", {}), dt)
+				_apply_frame(f.get("hands", []), f.get("face", {}), frame_dt)
 			elif _is_suspended():
 				_suspend_engine()
 		_:
@@ -198,8 +213,9 @@ func _enter_live() -> void:
 	frames_with_face = 0
 	fps = 0.0
 	_fps_win = 0
-	_fps_t0 = Time.get_ticks_msec()
+	_fps_t0 = _now_ms()
 	_last_proc_ms = _fps_t0
+	_last_frame_ms = _fps_t0
 	engine.reset()
 	head.reset_calibration()
 	latest_hands = []
@@ -267,7 +283,9 @@ func _dispatch(evs: Array) -> void:
 		return
 	for ev in evs:
 		var slot := int(ev.get("slot", -1))
-		match String(ev.get("type", "")):
+		var typ := String(ev.get("type", ""))
+		print("[camera] gesto %s slot=%d (%s) t=%.1f" % [typ, slot + 1, String(ev.get("gesture", "")), Time.get_ticks_msec() * 0.001])
+		match typ:
 			"press":
 				main.powers.press_slot(slot)
 			"release":

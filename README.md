@@ -62,7 +62,8 @@ Com a webcam, o jogo ganha duas entradas novas sem tirar nenhuma das antigas:
 
 - **Cabeça = mira.** Inclinar/girar a cabeça soma com o mouse no olhar (câmera e ponto mirado).
   O jogo se autocalibra na pose neutra em ~0,45 s ao abrir (tecla `C` recalibra) e ignora
-  micro-movimentos (zona morta). Andar continua sendo só no `WASD`.
+  micro-movimentos (zona morta). A resposta é moderada: um desvio pequeno já começa a girar e
+  virar a cabeça dá velocidade de mouse. Andar continua sendo só no `WASD`.
 - **Mãos = 5 gestos = 5 técnicas** do personagem atual (os mesmos slots das teclas `1`–`5`):
 
 | Gesto | Slot | Como fazer |
@@ -72,6 +73,12 @@ Com a webcam, o jogo ganha duas entradas novas sem tirar nenhuma das antigas:
 | Pinça | `3` | Polegar + indicador encostados por ~0,15 s |
 | Empurrão | `4` | Palma aberta na frente do peito, crescendo em direção à câmera (empurra para frente) |
 | Arremesso | `5` | Palma aberta ao lado da cabeça, descendo rápido (movimento de arremessar) |
+
+Os gestos usam o tempo real do tracker (~30 Hz) e têm trava curta (~0,3 s) depois de cada disparo:
+só um gesto dispara por vez (ordem de prioridade: punho > pinça > arremesso > empurrão > duas
+mãos) e, enquanto o punho carrega, os outros ficam suspensos — evita emendar técnicas. O gatilho
+reconhecido aparece em destaque acima da prévia (slot + gesto), os 3 últimos ficam no rodapé da
+prévia e cada disparo/cancelamento sai no log do jogo como `[camera] gesto ...`.
 
 O tracker local (Python + MediaPipe) roda como processo auxiliar e envia os pontos por UDP em
 `127.0.0.1` (nada sai da máquina). Na primeira vez, prepare o ambiente:
@@ -208,7 +215,9 @@ scripts/
                         hand_features.gd, hand_pose_builder.gd, gesture_engine.gd (5 gestos → slots),
                         camera_controls.gd (orquestra/suspende/dispara), camera_overlay.gd (prévia/esqueleto/guia)
 shaders/                energy, void_dome, post, terrain, water, rock, ring, flag, aura
-tests/                  test_gestures.gd (headless: gestos, cabeça, features e builder)
+tests/                  test_gestures.gd (headless: gestos, trava/prioridade, cabeça, features e builder),
+                        test_menu.gd (menu inicial, pausa/Esc, troca de modo e erro da câmera),
+                        test_timing.gd (tempo real do modo câmera ao vivo x fps do jogo)
 tracker/                tracker.py (MediaPipe local), PROTOCOLO.md, preparar.ps1
 capturas/               PNGs da última demo
 tools/                  Godot 4.8 stable (win64)

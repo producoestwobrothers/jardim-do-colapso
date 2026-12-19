@@ -103,10 +103,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _text(pos: Vector2, text: String, fsize: int, color: Color, outline := true, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+func _text(pos: Vector2, text: String, fsize: int, color: Color, outline := true, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, outline_px := 6) -> void:
 	var font := ThemeDB.fallback_font
 	if outline:
-		draw_string_outline(font, pos, text, align, width, fsize, 6, Color(0.02, 0.015, 0.06, 0.92))
+		draw_string_outline(font, pos, text, align, width, fsize, outline_px, Color(0.02, 0.015, 0.06, 0.92))
 	draw_string(font, pos, text, align, width, fsize, color)
 
 
@@ -169,7 +169,7 @@ func _draw_preview(vs: Vector2) -> void:
 		for i in 6:
 			var y := rect.position.y + rect.size.y * (float(i) + 0.5) / 6.0
 			draw_line(Vector2(rect.position.x + 8, y), Vector2(rect.end.x - 8, y), Color(1, 1, 1, 0.04), 1.0)
-		_text(Vector2(rect.position.x, rect.end.y - 10), "prévia sintética (demo)", 12, Color(0.7, 0.68, 0.9, 0.8), true, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x)
+		_text(Vector2(rect.position.x + 8.0, rect.position.y + 16.0), "prévia sintética (demo)", 11, Color(0.7, 0.68, 0.9, 0.8), true, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 16.0, 2)
 
 	var pulse := 0.0
 	var since := Time.get_ticks_msec() - controls.engine.last_gesture_ms
@@ -219,7 +219,8 @@ func _draw_preview(vs: Vector2) -> void:
 		var slot_t := "Slot %d" % (eng.label_slot + 1) if eng.label_slot >= 0 else ""
 		var ltxt := ("%s  ·  %s" % [slot_t, eng.label]) if slot_t != "" else eng.label
 		var ly := rect.position.y - 36.0
-		_text(Vector2(rect.position.x - 280.0, ly), ltxt, 19, Color(1.0, 0.93, 0.72), true, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x + 280.0)
+		var lleft := maxf(12.0, rect.position.x - 620.0)
+		_text(Vector2(lleft, ly), ltxt, 19, Color(1.0, 0.93, 0.72), true, HORIZONTAL_ALIGNMENT_RIGHT, rect.end.x - lleft)
 		if eng.label_progress >= 0.0:
 			var bw := 220.0
 			var bx := rect.end.x - bw
@@ -227,12 +228,44 @@ func _draw_preview(vs: Vector2) -> void:
 			draw_rect(Rect2(bx, by, bw, 7.0), Color(0, 0, 0, 0.55))
 			draw_rect(Rect2(bx, by, bw * clampf(eng.label_progress, 0.0, 1.0), 7.0), Color(1.0, 0.85, 0.42, 0.95))
 	# flash de disparo / cancelamento (escondido enquanto está carregando um punho)
-	if since >= 0 and since < 1100 and eng.last_gesture != "" and not eng.is_charging():
+	var flash_ms := 1400
+	if since >= 0 and since < flash_ms and eng.last_gesture != "" and not eng.is_charging():
 		var is_abort := eng.last_gesture_type == "abort"
-		var stxt := ("Cancelou: %s" if is_abort else "Disparou: %s") % eng.last_gesture
-		var fa := clampf(1.0 - float(since) / 1100.0, 0.0, 1.0)
+		var fslot := eng.last_gesture_slot
+		var slot_t := ("Slot %d" % (fslot + 1)) if fslot >= 0 else ""
+		var stxt := ""
+		if is_abort:
+			stxt = ("Cancelou · %s — %s" % [slot_t, eng.last_gesture]) if slot_t != "" else ("Cancelou: %s" % eng.last_gesture)
+		else:
+			stxt = ("%s — %s" % [slot_t, eng.last_gesture]) if slot_t != "" else eng.last_gesture
+			var tname := _slot_name(fslot)
+			if tname != "":
+				stxt += "  → %s" % tname
+		var fa := clampf(1.0 - float(since) / float(flash_ms), 0.0, 1.0)
 		var fcol := Color(1.0, 0.72, 0.4, fa) if is_abort else Color(0.7, 1.0, 0.78, fa)
-		_text(Vector2(rect.position.x - 280.0, rect.position.y - 64.0), stxt, 17, fcol, true, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x + 280.0)
+		var fleft := maxf(12.0, rect.position.x - 720.0)
+		_text(Vector2(fleft, rect.position.y - 62.0), stxt, 26, fcol, true, HORIZONTAL_ALIGNMENT_RIGHT, rect.end.x - fleft)
+
+	# histórico dos últimos 3 gestos reconhecidos (rodapé da prévia)
+	if rect.size.x >= 260.0 and not eng.history.is_empty():
+		var n := eng.history.size()
+		var line_h := 15.0
+		var base_y := rect.end.y - 8.0 - line_h * float(n - 1)
+		var strip := Rect2(rect.position.x + 4.0, base_y - 11.0, rect.size.x - 8.0, line_h * float(n) + 10.0)
+		draw_rect(strip, Color(0.02, 0.015, 0.06, 0.66))
+		for hi in n:
+			var h: Dictionary = eng.history[hi]
+			var h_abort := String(h.get("type", "")) == "abort"
+			var hs := "Slot %d · %s" % [int(h.get("slot", 0)) + 1, String(h.get("gesture", ""))]
+			if h_abort:
+				hs = "Cancelou " + hs
+			var hcol := Color(1.0, 0.78, 0.5, 0.95) if h_abort else Color(0.82, 1.0, 0.86, 0.95)
+			var age_steps := n - 1 - hi
+			if age_steps >= 2:
+				hcol.a *= 0.55
+			elif age_steps == 1:
+				hcol.a *= 0.8
+			_text(Vector2(rect.position.x + 10.0, base_y + line_h * float(hi)), hs, 11, hcol, true, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20.0, 2)
 
 
 func _draw_status(vs: Vector2) -> void:
@@ -244,10 +277,13 @@ func _draw_status(vs: Vector2) -> void:
 	else:
 		info = "Câmera  %d fps  ·  mãos: %d" % [int(round(controls.fps)), controls.latest_hands.size()]
 	if int(controls.latest_face.get("ok", 0)) == 1:
-		info += "  ·  cabeça: ok"
+		if controls.head.calibrated:
+			info += "  ·  cabeça: ok (%+.2f, %+.2f)" % [controls.head.yaw_norm, controls.head.pitch_norm]
+		else:
+			info += "  ·  cabeça: calibrando…"
 	else:
 		info += "  ·  cabeça: —"
-	_text(Vector2(rect.position.x - 300.0, y), info, 12, Color(0.86, 0.85, 0.98, 0.85), true, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x + 300.0)
+	_text(Vector2(rect.position.x - 420.0, y), info, 12, Color(0.86, 0.85, 0.98, 0.85), true, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x + 420.0)
 
 
 func _slot_name(slot: int) -> String:
